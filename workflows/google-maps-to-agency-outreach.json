@@ -1,0 +1,62 @@
+{
+  "name": "Google Maps -> Flat-Rate Contact & MX Enricher -> Agency SEO/GEO Pitch Qualifier",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "trigger-manual",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [200, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/enrichstack~flat-rate-contact-mx-enricher/run-sync-get-dataset-items",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "Bearer {{$env.APIFY_TOKEN}}" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { domains: $json.domains || ['apify.com', 'n8n.io'], maxPagesPerDomain: 5, verifyMxAndProvider: true } }}"
+      },
+      "id": "apify-contact-enrich",
+      "name": "1. Flat-Rate Contact & MX Enricher",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/enrichstack~agency-seo-pixel-geo-qualifier/run-sync-get-dataset-items",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "Bearer {{$env.APIFY_TOKEN}}" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { domains: [$json.domain], agencyVerticalPreset: 'seo_geo' } }}"
+      },
+      "id": "apify-agency-qualify",
+      "name": "2. Agency SEO/Pixel/GEO Lead Qualifier",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [780, 300]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [[{ "node": "1. Flat-Rate Contact & MX Enricher", "type": "main", "index": 0 }]]
+    },
+    "1. Flat-Rate Contact & MX Enricher": {
+      "main": [[{ "node": "2. Agency SEO/Pixel/GEO Lead Qualifier", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": { "executionOrder": "v1" }
+}
