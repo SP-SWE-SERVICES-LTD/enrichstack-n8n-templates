@@ -1,10 +1,10 @@
 {
-  "name": "Cold Email List Cleaner: MX, SPF, DMARC & Google/M365 Deliverability Router",
+  "name": "Cold Email List Cleaner: Domain DNS MX, SPF & DMARC Router (Google/M365)",
   "nodes": [
     {
       "parameters": {
-        "content": "### How it works\nThis workflow cleans raw B2B prospect lists (from CSV, Google Sheets, Apollo, or JSON) before cold email campaigns so you stop burning sender reputation on dead domains, missing MX hosts, disposable addresses, or unenforced `p=none` DMARC records. It calls the EnrichStack **Flat-Rate Contact & MX Enricher** on Apify in one parallel HTTP + native DNS pass—crawling up to 5 contact subpages per company while verifying live MX records, SPF, DMARC policy, and mail provider. Next, it splits contacts into **Ready for Outreach (Google/M365 Verified)** with enforced DMARC (`reject` or `quarantine`) and non-disposable emails versus a **Risky / Unreachable** audit sheet with exact failure reasons.\n\n### Setup\n1. Copy your `APIFY_TOKEN` from [Apify Console -> Integrations](https://console.apify.com/account/integrations).\n2. In n8n, create a **Bearer Auth** (`httpBearerAuth`) credential using your `APIFY_TOKEN` and select it in **Enrich Contacts & Verify MX/DMARC**.\n3. Open **Configure Prospect List & Rules** and paste your target domains (or wire an upstream Google Sheets / CSV node).\n4. Pricing: Flat `$3.50/1K` live domains + `$1.50/1K` MX/SPF/DMARC verification. Dead or unreachable domains incur **$0**.\n\n### Customization\nAdjust allowed mail providers or DMARC strictness inside **Configure Prospect List & Rules**, then connect **Sort Verified Leads (Personal First)** to Google Sheets, Airtable, Smartlead, Instantly, or HubSpot. Built by EnrichStack (SP SWE Services Ltd).",
-        "height": 560,
+        "content": "### How it works\nThis workflow cleans raw B2B prospect domain lists (from CSV, Google Sheets, Apollo, or JSON) in chunked batches of 25 via SplitInBatches before outbound campaigns. It calls EnrichStack's Flat-Rate Contact & MX Enricher on Apify to crawl the homepage plus up to 4 contact subpages per domain (`maxPagesPerDomain: 5`) while checking domain-level DNS MX records, SPF, DMARC policy, and mail provider (domain-level routing checks, not SMTP mailbox verification). Next, it splits leads into **Ready for Outreach (Google/M365 MX/DNS Ready)** with non-disposable `mxValid === true` emails versus **Risky / Unreachable** with accurate failure reasons.\n\n### Setup\n1. Copy your `APIFY_TOKEN` from [Apify Console -> Integrations](https://console.apify.com/account/integrations).\n2. In n8n, create a **Bearer Auth** (`httpBearerAuth`) credential using your `APIFY_TOKEN` and select it in **Enrich Contacts & Check MX/DMARC**.\n3. Open **Configure Prospect List & Rules** and paste your target domains (or wire an upstream Google Sheets / CSV node).\n4. Pricing: Flat `$3.50/1K` live domains + `$1.50/1K` MX/SPF/DMARC (`$5.00/1K` with defaults). Unreachable or blocked domains incur **$0** result fees (Apify actor-start fee applies per run).\n\n### Customization\nAdjust `allowedProviders` or `requireEnforcedDmarc` in **Configure Prospect List & Rules**, then connect **Sort MX/DNS Ready Leads (Personal First)** to Google Sheets, Airtable, or HubSpot. Built by EnrichStack (SP SWE Services Ltd).",
+        "height": 580,
         "width": 460,
         "color": 1
       },
@@ -12,46 +12,46 @@
       "name": "Overview & Setup Guide",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [-280, -100]
+      "position": [-300, -120]
     },
     {
       "parameters": {
-        "content": "## 1. Input List & Flat-Rate MX/DMARC Check\nLoad prospect domains and enrich emails plus live DNS MX, SPF, and DMARC in one flat-rate call ($0 dead domains).",
-        "height": 340,
-        "width": 800,
+        "content": "## 1. Chunked Input & DNS MX/DMARC Check\nSplit prospect domains into batches of 25 and enrich static-HTML contacts plus domain-level DNS MX, SPF, and DMARC.",
+        "height": 420,
+        "width": 1240,
         "color": 7
       },
       "id": "note-stage-1",
-      "name": "Stage 1: Input & Enrichment",
+      "name": "Stage 1: Chunked Enrichment",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [220, 40]
+      "position": [200, 0]
     },
     {
       "parameters": {
-        "content": "## 2. Deliverability Gate & Provider Split\nSeparate Google Workspace / Microsoft 365 leads with enforced DMARC from dead, invalid-MX, or risky p=none domains.",
-        "height": 340,
-        "width": 620,
+        "content": "## 2. DNS Routing Gate & Provider Split\nSeparate Google Workspace / Microsoft 365 MX/DNS ready leads from unreachable, invalid-MX, or weak DMARC domains.",
+        "height": 420,
+        "width": 640,
         "color": 7
       },
       "id": "note-stage-2",
       "name": "Stage 2: Deliverability Gate",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [1060, 40]
+      "position": [1480, 0]
     },
     {
       "parameters": {
-        "content": "## 3. Clean CRM Sheet vs Risky Audit Log\nOutput verified outreach rows sorted personal-first, while logging every skipped domain with its exact risk reason.",
+        "content": "## 3. MX/DNS Ready Sheet vs Risky Log\nOutput MX/DNS ready outreach rows sorted personal-first, while logging skipped domains with exact failure reasons.",
         "height": 480,
-        "width": 640,
+        "width": 660,
         "color": 7
       },
       "id": "note-stage-3",
       "name": "Stage 3: CRM-Ready Output",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [1720, -20]
+      "position": [2160, -20]
     },
     {
       "parameters": {},
@@ -59,7 +59,7 @@
       "name": "Manual Trigger",
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
-      "position": [260, 200]
+      "position": [240, 180]
     },
     {
       "parameters": {
@@ -69,7 +69,7 @@
               "id": "cfg-domains",
               "name": "domains",
               "type": "array",
-              "value": "={{ ['stripe.com', 'apify.com', 'n8n.io', 'example.org'] }}"
+              "value": "={{ ['apify.com', 'stripe.com', 'spswe.co.uk', 'example.org'] }}"
             },
             {
               "id": "cfg-max-pages",
@@ -97,7 +97,51 @@
       "name": "Configure Prospect List & Rules",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
-      "position": [500, 200]
+      "position": [460, 180]
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "domains",
+        "options": {
+          "destinationFieldName": "domain"
+        }
+      },
+      "id": "split-out-domains",
+      "name": "Split Domains into Items",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [680, 180]
+    },
+    {
+      "parameters": {
+        "batchSize": 25,
+        "options": {}
+      },
+      "id": "batch-domains",
+      "name": "Batch Domains (25 per Call)",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [900, 180]
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateIndividualFields",
+        "fieldsToAggregate": {
+          "fieldToAggregate": [
+            {
+              "fieldToAggregate": "domain",
+              "renameField": true,
+              "outputFieldName": "domains"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "aggregate-domain-batch",
+      "name": "Aggregate Domain Batch",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [1120, 280]
     },
     {
       "parameters": {
@@ -107,16 +151,59 @@
         "genericAuthType": "httpBearerAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ { domains: $json.domains, maxPagesPerDomain: $json.maxPagesPerDomain, verifyMxAndProvider: true, extractTeamPeople: true } }}",
+        "jsonBody": "={{ { domains: $json.domains, maxPagesPerDomain: $('Configure Prospect List & Rules').first().json.maxPagesPerDomain ?? 5, verifyMxAndProvider: true, extractTeamPeople: true } }}",
         "options": {
           "timeout": 120000
         }
       },
       "id": "apify-contact-mx",
-      "name": "Enrich Contacts & Verify MX/DMARC",
+      "name": "Enrich Contacts & Check MX/DMARC",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [760, 200]
+      "position": [1320, 280],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const valid = $input.all().filter((item) => item.json && typeof item.json.domain === 'string' && item.json.domain.length > 0);\nif (valid.length === 0) {\n  return [{ json: { _emptyBatchSentinel: true } }];\n}\nreturn valid;"
+      },
+      "id": "code-normalize-batch",
+      "name": "Normalize Batch Results",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1320, 420]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "version": 2,
+            "leftValue": "",
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "cond-not-sentinel",
+              "leftValue": "={{ !$json._emptyBatchSentinel && Boolean($json.domain) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "filter-drop-empty-sentinels",
+      "name": "Drop Empty Batch Sentinels",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [1460, 180]
     },
     {
       "parameters": {
@@ -141,7 +228,7 @@
             },
             {
               "id": "cond-valid-mx",
-              "leftValue": "={{ Boolean($json.hasValidMx) }}",
+              "leftValue": "={{ $json.hasValidMx === true }}",
               "rightValue": "",
               "operator": {
                 "type": "boolean",
@@ -151,7 +238,7 @@
             },
             {
               "id": "cond-has-email",
-              "leftValue": "={{ Boolean($json.bestEmail && String($json.bestEmail).includes('@')) }}",
+              "leftValue": "={{ Boolean($json.bestEmail && String($json.bestEmail).includes('@') && ($json.emails || []).some((e) => e.email === $json.bestEmail && e.mxValid === true && !e.isDisposable)) }}",
               "rightValue": "",
               "operator": {
                 "type": "boolean",
@@ -161,7 +248,7 @@
             },
             {
               "id": "cond-provider-google-m365",
-              "leftValue": "={{ ($('Configure Prospect List & Rules').first().json.allowedProviders || ['Google Workspace', 'Microsoft 365']).includes(String($json.emailProvider || '')) }}",
+              "leftValue": "={{ ($('Configure Prospect List & Rules').first().json.allowedProviders ?? ['Google Workspace', 'Microsoft 365']).includes(String($json.emailProvider || '')) }}",
               "rightValue": "",
               "operator": {
                 "type": "boolean",
@@ -171,7 +258,7 @@
             },
             {
               "id": "cond-enforced-dmarc",
-              "leftValue": "={{ $('Configure Prospect List & Rules').first().json.requireEnforcedDmarc ? ['reject', 'quarantine'].includes(String($json.dmarcPolicy || '').toLowerCase()) : true }}",
+              "leftValue": "={{ ($('Configure Prospect List & Rules').first().json.requireEnforcedDmarc ?? true) ? ['reject', 'quarantine'].includes(String($json.dmarcPolicy || '').toLowerCase()) : true }}",
               "rightValue": "",
               "operator": {
                 "type": "boolean",
@@ -184,10 +271,10 @@
         "options": {}
       },
       "id": "if-deliverability-split",
-      "name": "Split Ready vs Risky / Unreachable",
+      "name": "Split MX/DNS Ready vs Risky / Unreachable",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
-      "position": [1120, 200]
+      "position": [1560, 180]
     },
     {
       "parameters": {
@@ -218,7 +305,7 @@
       "name": "Drop Disposable Email Domains",
       "type": "n8n-nodes-base.filter",
       "typeVersion": 2.2,
-      "position": [1420, 120]
+      "position": [1860, 100]
     },
     {
       "parameters": {
@@ -258,13 +345,13 @@
               "id": "r-mx",
               "name": "hasValidMx",
               "type": "boolean",
-              "value": "={{ Boolean($json.hasValidMx) }}"
+              "value": "={{ $json.hasValidMx === true }}"
             },
             {
               "id": "r-spf",
               "name": "hasSpf",
               "type": "boolean",
-              "value": "={{ Boolean($json.hasSpf) }}"
+              "value": "={{ $json.hasSpf === true }}"
             },
             {
               "id": "r-dmarc",
@@ -286,15 +373,15 @@
             },
             {
               "id": "r-all-emails",
-              "name": "allVerifiedEmails",
+              "name": "allMxReadyEmails",
               "type": "string",
-              "value": "={{ ($json.emails || []).filter((e) => e.mxValid !== false && !e.isDisposable).map((e) => e.email).join(', ') }}"
+              "value": "={{ ($json.emails || []).filter((e) => e.mxValid === true && !e.isDisposable).map((e) => e.email).join(', ') }}"
             },
             {
               "id": "r-status",
               "name": "deliverabilityStatus",
               "type": "string",
-              "value": "ready_for_outreach_google_m365"
+              "value": "mx_dns_ready_google_m365"
             }
           ]
         },
@@ -302,10 +389,10 @@
         "options": {}
       },
       "id": "set-ready-crm-sheet",
-      "name": "Ready for Outreach (Google/M365 Verified)",
+      "name": "Ready for Outreach (Google/M365 MX/DNS Ready)",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
-      "position": [1760, 120]
+      "position": [2200, 100]
     },
     {
       "parameters": {
@@ -319,11 +406,11 @@
         },
         "options": {}
       },
-      "id": "sort-verified-leads",
-      "name": "Sort Verified Leads (Personal First)",
+      "id": "sort-ready-leads",
+      "name": "Sort MX/DNS Ready Leads (Personal First)",
       "type": "n8n-nodes-base.sort",
       "typeVersion": 1,
-      "position": [2060, 120]
+      "position": [2520, 100]
     },
     {
       "parameters": {
@@ -351,7 +438,7 @@
               "id": "u-mx",
               "name": "hasValidMx",
               "type": "boolean",
-              "value": "={{ Boolean($json.hasValidMx) }}"
+              "value": "={{ $json.hasValidMx === true }}"
             },
             {
               "id": "u-email",
@@ -381,7 +468,7 @@
               "id": "u-reason",
               "name": "riskReason",
               "type": "string",
-              "value": "={{ !$json.isLive ? 'dead_or_unreachable' : !$json.hasValidMx ? 'invalid_or_missing_mx' : !$json.bestEmail ? 'no_public_email_found' : !['reject', 'quarantine'].includes(String($json.dmarcPolicy || '').toLowerCase()) ? 'missing_or_weak_dmarc_p_none' : 'non_google_m365_provider' }}"
+              "value": "={{ !$json.isLive ? 'dead_or_unreachable' : $json.hasValidMx !== true ? 'invalid_or_missing_mx' : !$json.bestEmail ? 'no_public_email_found' : ($json.emails || []).some((e) => e.email === $json.bestEmail && e.isDisposable) ? 'disposable_email_domain' : !($json.emails || []).some((e) => e.email === $json.bestEmail && e.mxValid === true && !e.isDisposable) ? 'external_email_mx_unverified' : !($('Configure Prospect List & Rules').first().json.allowedProviders ?? ['Google Workspace', 'Microsoft 365']).includes(String($json.emailProvider || '')) ? 'non_allowed_mail_provider' : (($('Configure Prospect List & Rules').first().json.requireEnforcedDmarc ?? true) && !['reject', 'quarantine'].includes(String($json.dmarcPolicy || '').toLowerCase())) ? 'missing_or_weak_dmarc_p_none' : 'filtered_out' }}"
             },
             {
               "id": "u-error",
@@ -398,7 +485,7 @@
       "name": "Risky / Unreachable",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
-      "position": [1760, 320]
+      "position": [2200, 300]
     }
   ],
   "connections": {
@@ -417,25 +504,87 @@
       "main": [
         [
           {
-            "node": "Enrich Contacts & Verify MX/DMARC",
+            "node": "Split Domains into Items",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Enrich Contacts & Verify MX/DMARC": {
+    "Split Domains into Items": {
       "main": [
         [
           {
-            "node": "Split Ready vs Risky / Unreachable",
+            "node": "Batch Domains (25 per Call)",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Split Ready vs Risky / Unreachable": {
+    "Batch Domains (25 per Call)": {
+      "main": [
+        [
+          {
+            "node": "Drop Empty Batch Sentinels",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Aggregate Domain Batch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate Domain Batch": {
+      "main": [
+        [
+          {
+            "node": "Enrich Contacts & Check MX/DMARC",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enrich Contacts & Check MX/DMARC": {
+      "main": [
+        [
+          {
+            "node": "Normalize Batch Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Batch Results": {
+      "main": [
+        [
+          {
+            "node": "Batch Domains (25 per Call)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Drop Empty Batch Sentinels": {
+      "main": [
+        [
+          {
+            "node": "Split MX/DNS Ready vs Risky / Unreachable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split MX/DNS Ready vs Risky / Unreachable": {
       "main": [
         [
           {
@@ -457,18 +606,18 @@
       "main": [
         [
           {
-            "node": "Ready for Outreach (Google/M365 Verified)",
+            "node": "Ready for Outreach (Google/M365 MX/DNS Ready)",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Ready for Outreach (Google/M365 Verified)": {
+    "Ready for Outreach (Google/M365 MX/DNS Ready)": {
       "main": [
         [
           {
-            "node": "Sort Verified Leads (Personal First)",
+            "node": "Sort MX/DNS Ready Leads (Personal First)",
             "type": "main",
             "index": 0
           }

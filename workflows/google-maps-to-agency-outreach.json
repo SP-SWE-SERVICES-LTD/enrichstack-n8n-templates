@@ -1,10 +1,10 @@
 {
-  "name": "B2B Lead Enrichment, MX Verification & SEO/GEO Pitch Qualifier",
+  "name": "B2B Domain Enrichment, DNS MX/DMARC Check & Technical SEO / AI-Crawler Qualifier",
   "nodes": [
     {
       "parameters": {
-        "content": "### How it works\nThis workflow turns a raw list of prospect domains (from Google Maps, Apollo, or a CRM export) into a prioritized cold-outreach table. First, it enriches each company's contacts, team members, socials, and live DNS MX/SPF/DMARC status at a flat per-domain rate. Next, it filters out dead or undeliverable domains before batch-auditing live prospects for technical SEO, paid ad pixels, chat/booking widgets, and 2026 AI-search (GEO) readiness (`/llms.txt` and AI crawler policies). Finally, it merges both datasets by domain, keeps high-pitch-score leads, and formats a CRM-ready table.\n\n### Setup\n1. Create an Apify account and copy your `APIFY_TOKEN` from [Apify Console -> Integrations](https://console.apify.com/account/integrations).\n2. In n8n, create a **Header Auth / Bearer Auth** (`httpBearerAuth`) credential using your `APIFY_TOKEN` (self-hosted users may also use `={{ $env.APIFY_TOKEN }}` inside the credential) and select it in both Apify HTTP Request nodes.\n3. Open **Configure Prospect Domains & Filters** and replace the example `domains` array with your prospect list (`string[]` of bare domains or URLs).\n4. Pricing: Contact & MX Enricher bills `$3.50/1K` live domains + `$1.50/1K` MX/DMARC; Agency Qualifier bills `$8.00/1K` live domains. Dead or unreachable domains incur **$0**.\n\n### Customization\nChange `agencyVerticalPreset` (`seo_geo`, `ppc_ads`, `cold_email_deliverability`, `web_design`, or `general`) and `minPitchScore` in the configuration node. Connect the final **Format Actionable Outreach Table** node to Google Sheets, Airtable, HubSpot, or Clay. Key output fields: `domain`, `companyName`, `bestEmail`, `emailProvider`, `dmarcPolicy`, `pitchScore`, `geoAiScore`, `opportunityFlags`, and `topPitchHook`.",
-        "height": 540,
+        "content": "### How it works\nThis workflow turns a supplied list of prospect domains (such as an export from Google Maps, Apollo, or a CRM) into a prioritized technical audit table. It splits domains into batches of 25 via SplitInBatches to avoid sync HTTP timeouts, calls EnrichStack's Flat-Rate Contact & MX Enricher to extract static-HTML contacts and domain-level DNS MX/SPF/DMARC routing (not SMTP mailbox checks), filters to live domains with valid MX, and runs chunked technical SEO, XML sitemap, robots.txt AI-crawler, and DNS DMARC audits before merging and sorting results.\n\n### Setup\n1. Copy your `APIFY_TOKEN` from [Apify Console -> Integrations](https://console.apify.com/account/integrations).\n2. In n8n, create a **Bearer Auth** (`httpBearerAuth`) credential with your `APIFY_TOKEN` and select it in both Apify HTTP Request nodes.\n3. Open **Configure Prospect Domains & Filters** and replace the sample `domains` array with your supplied domain list.\n4. Pricing: Contact & MX Enricher bills `$3.50/1K` live domains + `$1.50/1K` MX/DMARC (`$5.00/1K` with defaults); Technical SEO Auditor bills `$8.00/1K` live domains. Unreachable or blocked domains incur **$0** result fees (Apify actor-start fee applies per run).\n\n### Customization\nChange `agencyVerticalPreset` or `minPitchScore` (supports `0`) in the config node. Connect **Format Actionable Outreach Table** to Google Sheets, Airtable, or HubSpot. Static-HTML scope excludes GTM-only tags. Built by EnrichStack (SP SWE Services Ltd).",
+        "height": 580,
         "width": 460,
         "color": 1
       },
@@ -12,38 +12,38 @@
       "name": "Overview & Setup Guide",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [-280, -100]
+      "position": [-300, -120]
     },
     {
       "parameters": {
-        "content": "## 1. Input & Contact/MX Enrichment\nConfigure domains and run one flat-rate contact + DNS MX/SPF/DMARC pass ($0 on dead domains).",
-        "height": 340,
-        "width": 800,
+        "content": "## 1. Input & Chunked Contact/MX Pass\nSplit supplied domains into batches of 25 and enrich static-HTML contacts plus domain-level DNS MX/DMARC.",
+        "height": 420,
+        "width": 1240,
         "color": 7
       },
       "id": "note-stage-1",
-      "name": "Stage 1: Contact & MX",
+      "name": "Stage 1: Chunked Contact & MX",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [220, 40]
+      "position": [200, 0]
     },
     {
       "parameters": {
-        "content": "## 2. Gate & Batch SEO/GEO Audit\nDrop dead or invalid-MX domains first, then batch-audit live domains for SEO, pixels, DMARC, and `/llms.txt`.",
-        "height": 340,
-        "width": 840,
+        "content": "## 2. MX Gate & Chunked SEO/AI-Crawler Audit\nKeep live domains with valid MX, then audit in batches of 25 for SEO, sitemaps, robots.txt AI bots, and DMARC.",
+        "height": 420,
+        "width": 1180,
         "color": 7
       },
       "id": "note-stage-2",
-      "name": "Stage 2: Batch Audit",
+      "name": "Stage 2: Chunked Audit",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [1060, 40]
+      "position": [1480, 0]
     },
     {
       "parameters": {
-        "content": "## 3. Merge, Filter & Outreach Table\nJoin contacts with audit scores by domain, keep high-pitch-score leads, sort descending, and emit clean columns.",
-        "height": 340,
+        "content": "## 3. Merge, Filter & Outreach Table\nJoin contacts with audit results by domain, filter by minPitchScore, sort descending, and emit clean CRM columns.",
+        "height": 420,
         "width": 1060,
         "color": 7
       },
@@ -51,7 +51,7 @@
       "name": "Stage 3: Qualified Table",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [1940, 40]
+      "position": [2700, 0]
     },
     {
       "parameters": {},
@@ -59,7 +59,7 @@
       "name": "Manual Trigger",
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
-      "position": [260, 200]
+      "position": [240, 180]
     },
     {
       "parameters": {
@@ -69,7 +69,7 @@
               "id": "cfg-domains",
               "name": "domains",
               "type": "array",
-              "value": "={{ ['stripe.com', 'apify.com', 'n8n.io', 'example.org'] }}"
+              "value": "={{ ['apify.com', 'stripe.com', 'spswe.co.uk', 'example.org'] }}"
             },
             {
               "id": "cfg-preset",
@@ -87,7 +87,7 @@
               "id": "cfg-min-pitch",
               "name": "minPitchScore",
               "type": "number",
-              "value": 35
+              "value": 10
             }
           ]
         },
@@ -97,67 +97,31 @@
       "name": "Configure Prospect Domains & Filters",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
-      "position": [500, 200]
+      "position": [460, 180]
     },
     {
       "parameters": {
-        "method": "POST",
-        "url": "https://api.apify.com/v2/acts/enrichstack~flat-rate-contact-mx-enricher/run-sync-get-dataset-items",
-        "authentication": "genericCredentialType",
-        "genericAuthType": "httpBearerAuth",
-        "sendBody": true,
-        "specifyBody": "json",
-        "jsonBody": "={{ { domains: $json.domains, maxPagesPerDomain: $json.maxPagesPerDomain, verifyMxAndProvider: true, extractTeamPeople: true } }}",
+        "fieldToSplitOut": "domains",
         "options": {
-          "timeout": 120000
+          "destinationFieldName": "domain"
         }
       },
-      "id": "apify-contact-enrich",
-      "name": "Enrich Contacts & Verify DNS MX",
-      "type": "n8n-nodes-base.httpRequest",
-      "typeVersion": 4.2,
-      "position": [760, 200]
+      "id": "split-out-domains",
+      "name": "Split Domains into Items",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [680, 180]
     },
     {
       "parameters": {
-        "conditions": {
-          "options": {
-            "version": 2,
-            "leftValue": "",
-            "caseSensitive": true,
-            "typeValidation": "strict"
-          },
-          "combinator": "and",
-          "conditions": [
-            {
-              "id": "cond-live",
-              "leftValue": "={{ Boolean($json.isLive) }}",
-              "rightValue": "",
-              "operator": {
-                "type": "boolean",
-                "operation": "true",
-                "singleValue": true
-              }
-            },
-            {
-              "id": "cond-mx",
-              "leftValue": "={{ Boolean($json.hasValidMx) }}",
-              "rightValue": "",
-              "operator": {
-                "type": "boolean",
-                "operation": "true",
-                "singleValue": true
-              }
-            }
-          ]
-        },
+        "batchSize": 25,
         "options": {}
       },
-      "id": "filter-live-mx",
-      "name": "Keep Live Domains with Valid MX",
-      "type": "n8n-nodes-base.filter",
-      "typeVersion": 2.2,
-      "position": [1100, 200]
+      "id": "batch-contact-domains",
+      "name": "Batch Domains for Enrichment (25)",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [900, 180]
     },
     {
       "parameters": {
@@ -173,11 +137,124 @@
         },
         "options": {}
       },
-      "id": "aggregate-domains",
-      "name": "Collect Live Domains for Batch Audit",
+      "id": "aggregate-contact-batch",
+      "name": "Aggregate Enrichment Batch",
       "type": "n8n-nodes-base.aggregate",
       "typeVersion": 1,
-      "position": [1360, 140]
+      "position": [1120, 280]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/enrichstack~flat-rate-contact-mx-enricher/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { domains: $json.domains, maxPagesPerDomain: $('Configure Prospect Domains & Filters').first().json.maxPagesPerDomain ?? 5, verifyMxAndProvider: true, extractTeamPeople: true } }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "apify-contact-enrich",
+      "name": "Enrich Contacts & Check DNS MX",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1320, 280],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const valid = $input.all().filter((item) => item.json && typeof item.json.domain === 'string' && item.json.domain.length > 0);\nif (valid.length === 0) {\n  return [{ json: { _emptyBatchSentinel: true } }];\n}\nreturn valid;"
+      },
+      "id": "code-normalize-enrichment-batch",
+      "name": "Normalize Enrichment Batch",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1320, 420]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "version": 2,
+            "leftValue": "",
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "cond-not-sentinel-enrich",
+              "leftValue": "={{ !$json._emptyBatchSentinel && Boolean($json.domain) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "cond-live",
+              "leftValue": "={{ Boolean($json.isLive) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "cond-mx",
+              "leftValue": "={{ $json.hasValidMx === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "filter-live-mx",
+      "name": "Keep Live Domains with Valid MX",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [1540, 160]
+    },
+    {
+      "parameters": {
+        "batchSize": 25,
+        "options": {}
+      },
+      "id": "batch-audit-domains",
+      "name": "Batch Domains for Audit (25)",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [1800, 120]
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateIndividualFields",
+        "fieldsToAggregate": {
+          "fieldToAggregate": [
+            {
+              "fieldToAggregate": "domain",
+              "renameField": true,
+              "outputFieldName": "domains"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "aggregate-audit-batch",
+      "name": "Aggregate Audit Batch",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [2040, 240]
     },
     {
       "parameters": {
@@ -187,16 +264,59 @@
         "genericAuthType": "httpBearerAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ { domains: $json.domains, agencyVerticalPreset: $('Configure Prospect Domains & Filters').first().json.agencyVerticalPreset, checkGeoAiReadiness: true, checkAdPixelsAndWidgets: true, checkEmailAuth: true } }}",
+        "jsonBody": "={{ { domains: $json.domains, agencyVerticalPreset: $('Configure Prospect Domains & Filters').first().json.agencyVerticalPreset ?? 'seo_geo', checkGeoAiReadiness: true, checkAdPixelsAndWidgets: true, checkEmailAuth: true } }}",
         "options": {
           "timeout": 120000
         }
       },
       "id": "apify-agency-qualify",
-      "name": "Audit SEO, Ad Pixels & AI-Search (GEO)",
+      "name": "Audit Technical SEO, DMARC & AI Crawlers",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [1640, 140]
+      "position": [2300, 240],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const valid = $input.all().filter((item) => item.json && typeof item.json.domain === 'string' && item.json.domain.length > 0);\nif (valid.length === 0) {\n  return [{ json: { _emptyBatchSentinel: true } }];\n}\nreturn valid;"
+      },
+      "id": "code-normalize-audit-batch",
+      "name": "Normalize Audit Batch",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [2300, 380]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "version": 2,
+            "leftValue": "",
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "cond-not-sentinel-audit",
+              "leftValue": "={{ !$json._emptyBatchSentinel && Boolean($json.domain) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "filter-drop-audit-sentinels",
+      "name": "Drop Empty Audit Sentinels",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [2520, 180]
     },
     {
       "parameters": {
@@ -209,7 +329,7 @@
       "name": "Merge Contacts & Audit Signals",
       "type": "n8n-nodes-base.merge",
       "typeVersion": 3.1,
-      "position": [1980, 200]
+      "position": [2740, 180]
     },
     {
       "parameters": {
@@ -224,7 +344,7 @@
           "conditions": [
             {
               "id": "cond-pitch-score",
-              "leftValue": "={{ Number($json.pitchScore || 0) >= Number($('Configure Prospect Domains & Filters').first().json.minPitchScore || 35) }}",
+              "leftValue": "={{ Number($json.pitchScore ?? 0) >= Number($('Configure Prospect Domains & Filters').first().json.minPitchScore ?? 10) }}",
               "rightValue": "",
               "operator": {
                 "type": "boolean",
@@ -247,10 +367,10 @@
         "options": {}
       },
       "id": "filter-high-pitch",
-      "name": "Filter High-Pitch-Score Leads",
+      "name": "Filter Qualified Technical Gaps",
       "type": "n8n-nodes-base.filter",
       "typeVersion": 2.2,
-      "position": [2240, 200]
+      "position": [3000, 180]
     },
     {
       "parameters": {
@@ -268,7 +388,7 @@
       "name": "Sort Leads by Pitch Score",
       "type": "n8n-nodes-base.sort",
       "typeVersion": 1,
-      "position": [2500, 200]
+      "position": [3260, 180]
     },
     {
       "parameters": {
@@ -308,7 +428,7 @@
               "id": "out-mx",
               "name": "hasValidMx",
               "type": "boolean",
-              "value": "={{ Boolean($json.hasValidMx) }}"
+              "value": "={{ $json.hasValidMx === true }}"
             },
             {
               "id": "out-dmarc",
@@ -320,37 +440,31 @@
               "id": "out-pitch",
               "name": "pitchScore",
               "type": "number",
-              "value": "={{ Number($json.pitchScore || 0) }}"
+              "value": "={{ Number($json.pitchScore ?? 0) }}"
             },
             {
               "id": "out-seo",
               "name": "seoScore",
               "type": "number",
-              "value": "={{ Number($json.seoScore || 0) }}"
+              "value": "={{ Number($json.seoScore ?? 0) }}"
             },
             {
               "id": "out-geo",
               "name": "geoAiScore",
               "type": "number",
-              "value": "={{ Number($json.geoAiScore || 0) }}"
+              "value": "={{ Number($json.geoAiScore ?? 0) }}"
             },
             {
-              "id": "out-llms",
-              "name": "hasLlmsTxt",
-              "type": "boolean",
-              "value": "={{ Boolean($json.geoAiChecks?.hasLlmsTxt) }}"
+              "id": "out-llms-status",
+              "name": "llmsTxtStatus",
+              "type": "string",
+              "value": "={{ $json.geoAiChecks?.llmsTxtStatus || 'unknown' }}"
             },
             {
               "id": "out-blocked-ai",
               "name": "blockedAiBots",
               "type": "string",
               "value": "={{ ($json.geoAiChecks?.blockedAiBots || []).join(', ') }}"
-            },
-            {
-              "id": "out-pixels",
-              "name": "adPixels",
-              "type": "string",
-              "value": "={{ ($json.marketingSignals?.adPixels || []).join(', ') }}"
             },
             {
               "id": "out-flags",
@@ -385,7 +499,7 @@
       "name": "Format Actionable Outreach Table",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
-      "position": [2760, 200]
+      "position": [3520, 180]
     }
   ],
   "connections": {
@@ -404,18 +518,69 @@
       "main": [
         [
           {
-            "node": "Enrich Contacts & Verify DNS MX",
+            "node": "Split Domains into Items",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Enrich Contacts & Verify DNS MX": {
+    "Split Domains into Items": {
+      "main": [
+        [
+          {
+            "node": "Batch Domains for Enrichment (25)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Batch Domains for Enrichment (25)": {
       "main": [
         [
           {
             "node": "Keep Live Domains with Valid MX",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Aggregate Enrichment Batch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate Enrichment Batch": {
+      "main": [
+        [
+          {
+            "node": "Enrich Contacts & Check DNS MX",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enrich Contacts & Check DNS MX": {
+      "main": [
+        [
+          {
+            "node": "Normalize Enrichment Batch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Enrichment Batch": {
+      "main": [
+        [
+          {
+            "node": "Batch Domains for Enrichment (25)",
             "type": "main",
             "index": 0
           }
@@ -426,7 +591,7 @@
       "main": [
         [
           {
-            "node": "Collect Live Domains for Batch Audit",
+            "node": "Batch Domains for Audit (25)",
             "type": "main",
             "index": 0
           },
@@ -438,18 +603,58 @@
         ]
       ]
     },
-    "Collect Live Domains for Batch Audit": {
+    "Batch Domains for Audit (25)": {
       "main": [
         [
           {
-            "node": "Audit SEO, Ad Pixels & AI-Search (GEO)",
+            "node": "Drop Empty Audit Sentinels",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Aggregate Audit Batch",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Audit SEO, Ad Pixels & AI-Search (GEO)": {
+    "Aggregate Audit Batch": {
+      "main": [
+        [
+          {
+            "node": "Audit Technical SEO, DMARC & AI Crawlers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Audit Technical SEO, DMARC & AI Crawlers": {
+      "main": [
+        [
+          {
+            "node": "Normalize Audit Batch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Audit Batch": {
+      "main": [
+        [
+          {
+            "node": "Batch Domains for Audit (25)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Drop Empty Audit Sentinels": {
       "main": [
         [
           {
@@ -464,14 +669,14 @@
       "main": [
         [
           {
-            "node": "Filter High-Pitch-Score Leads",
+            "node": "Filter Qualified Technical Gaps",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Filter High-Pitch-Score Leads": {
+    "Filter Qualified Technical Gaps": {
       "main": [
         [
           {
