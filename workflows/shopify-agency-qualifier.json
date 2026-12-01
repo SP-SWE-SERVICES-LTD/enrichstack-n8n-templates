@@ -1,39 +1,484 @@
 {
-  "name": "Shopify Store Leads -> Deep Store Profiler (Apps, Pixels, Catalog & Agency Flags)",
+  "name": "Shopify & DTC Store Deep Profiler & Agency Lead Qualifier",
   "nodes": [
+    {
+      "parameters": {
+        "content": "### How it works\nThis workflow profiles Shopify, Shopify Plus, WooCommerce, and DTC store domains in one zero-browser HTTP + DNS pass and separates high-intent agency prospects from already-optimized baseline stores. It detects 35+ installed apps (Klaviyo, Omnisend, Gorgias, Judge.me, Recharge, Okendo), paid ad pixels (Meta, Google Ads, TikTok), `/products.json` catalog pricing and out-of-stock ratios, store contacts, and DNS MX/SPF/DMARC health. Stores running Meta or paid ads without Klaviyo/Omnisend—or showing weak DMARC, missing reviews, or high out-of-stock ratios—route to a sorted outreach table.\n\n### Setup\n1. Create an Apify account and copy your `APIFY_TOKEN` from [Apify Console -> Integrations](https://console.apify.com/account/integrations).\n2. In n8n, create a **Bearer Auth** (`httpBearerAuth`) credential with your `APIFY_TOKEN` (self-hosted users may also reference `={{ $env.APIFY_TOKEN }}` inside the credential) and select it in **Profile Shopify & DTC Stores**.\n3. Open **Configure Store Domains & Rules** and replace the example `domains` array with your target DTC domains (`string[]`).\n4. Pricing: Flat **$5.00/1K** live stores (`+$0.50/1K` optional full product rows when `includeFullProductList: true`). Dead or unreachable domains incur **$0**.\n\n### Customization\nAdjust the branching criteria in **Split High-Intent Agency Gaps** to match your agency niche (retention email, paid social, CRO, or deliverability). Connect **Sort Priority Stores by Median Price** to Google Sheets, Airtable, or HubSpot. Key output fields: `domain`, `storeName`, `platform`, `bestEmail`, `adPixels`, `emailSmsApps`, `priceMedian`, `outOfStockRatio`, `agencyFlags`, and `recommendedAngle`.",
+        "height": 540,
+        "width": 460,
+        "color": 1
+      },
+      "id": "note-overview",
+      "name": "Overview & Setup Guide",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [-280, -100]
+    },
+    {
+      "parameters": {
+        "content": "## 1. Configure Stores & Deep Profile\nPass store domains and run one flat-rate HTTP + DNS pass ($5/1K live stores, $0 dead domains).",
+        "height": 340,
+        "width": 800,
+        "color": 7
+      },
+      "id": "note-stage-1",
+      "name": "Stage 1: Store Profiling",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [220, 40]
+    },
+    {
+      "parameters": {
+        "content": "## 2. Deliverability Gate & Gap Routing\nKeep live stores with valid MX, then split stores with real agency gaps (e.g. Meta Ads without Klaviyo).",
+        "height": 340,
+        "width": 600,
+        "color": 7
+      },
+      "id": "note-stage-2",
+      "name": "Stage 2: Filter & Split",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [1060, 40]
+    },
+    {
+      "parameters": {
+        "content": "## 3. Actionable Pitch Table vs Baseline\nPriority stores get an outreach angle and sort by median product price; healthy stores log separately.",
+        "height": 460,
+        "width": 620,
+        "color": 7
+      },
+      "id": "note-stage-3",
+      "name": "Stage 3: Outreach Output",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [1700, -20]
+    },
     {
       "parameters": {},
       "id": "trigger-manual",
       "name": "Manual Trigger",
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
-      "position": [200, 300]
+      "position": [260, 200]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "cfg-store-domains",
+              "name": "domains",
+              "type": "array",
+              "value": "={{ ['allbirds.com', 'beardbrand.com', 'gymshark.com'] }}"
+            },
+            {
+              "id": "cfg-catalog",
+              "name": "includeCatalogStats",
+              "type": "boolean",
+              "value": true
+            },
+            {
+              "id": "cfg-max-products",
+              "name": "maxCatalogProducts",
+              "type": "number",
+              "value": 100
+            },
+            {
+              "id": "cfg-contacts",
+              "name": "includeContacts",
+              "type": "boolean",
+              "value": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "set-store-config",
+      "name": "Configure Store Domains & Rules",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [500, 200]
     },
     {
       "parameters": {
         "method": "POST",
         "url": "https://api.apify.com/v2/acts/enrichstack~shopify-deep-store-profiler/run-sync-get-dataset-items",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            { "name": "Authorization", "value": "Bearer {{$env.APIFY_TOKEN}}" }
-          ]
-        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ { domains: $json.domains || ['allbirds.com', 'beardbrand.com'], includeCatalogStats: true, includeContacts: true } }}"
+        "jsonBody": "={{ { domains: $json.domains, includeCatalogStats: $json.includeCatalogStats, maxCatalogProducts: $json.maxCatalogProducts, includeContacts: $json.includeContacts, includeFullProductList: false } }}",
+        "options": {
+          "timeout": 120000
+        }
       },
       "id": "apify-shopify-profile",
-      "name": "Profile Shopify Stores",
+      "name": "Profile Shopify & DTC Stores",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [480, 300]
+      "position": [760, 200]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "version": 2,
+            "leftValue": "",
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "cond-store-live",
+              "leftValue": "={{ Boolean($json.isLive) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "cond-store-mx",
+              "leftValue": "={{ Boolean($json.emailInfrastructure?.hasValidMx) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "filter-live-stores",
+      "name": "Filter Live Stores with Valid MX",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [1100, 200]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "version": 2,
+            "leftValue": "",
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "combinator": "or",
+          "conditions": [
+            {
+              "id": "cond-meta-no-klaviyo",
+              "leftValue": "={{ Array.isArray($json.adPixels) && $json.adPixels.includes('Meta Pixel') && !(($json.appCategories?.emailSms || []).includes('Klaviyo')) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "cond-ads-no-retention",
+              "leftValue": "={{ Array.isArray($json.agencyFlags) && $json.agencyFlags.includes('RUNNING_ADS_NO_EMAIL_RETENTION_APP') }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "cond-other-gaps",
+              "leftValue": "={{ Array.isArray($json.agencyFlags) && ($json.agencyFlags.includes('WEAK_OR_MISSING_DMARC') || $json.agencyFlags.includes('NO_DETECTED_REVIEW_WIDGET') || $json.agencyFlags.includes('HIGH_OUT_OF_STOCK_RATIO')) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "if-agency-gaps",
+      "name": "Split High-Intent Agency Gaps",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [1380, 200]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "p-domain",
+              "name": "domain",
+              "type": "string",
+              "value": "={{ $json.domain }}"
+            },
+            {
+              "id": "p-store",
+              "name": "storeName",
+              "type": "string",
+              "value": "={{ $json.storeName || $json.domain }}"
+            },
+            {
+              "id": "p-platform",
+              "name": "platform",
+              "type": "string",
+              "value": "={{ $json.platform || 'unknown' }}"
+            },
+            {
+              "id": "p-theme",
+              "name": "shopifyTheme",
+              "type": "string",
+              "value": "={{ $json.shopifyTheme || '' }}"
+            },
+            {
+              "id": "p-currency",
+              "name": "currency",
+              "type": "string",
+              "value": "={{ $json.currency || '' }}"
+            },
+            {
+              "id": "p-email",
+              "name": "bestEmail",
+              "type": "string",
+              "value": "={{ $json.contacts?.bestEmail || '' }}"
+            },
+            {
+              "id": "p-provider",
+              "name": "emailProvider",
+              "type": "string",
+              "value": "={{ $json.emailInfrastructure?.provider || '' }}"
+            },
+            {
+              "id": "p-dmarc",
+              "name": "dmarcPolicy",
+              "type": "string",
+              "value": "={{ $json.emailInfrastructure?.dmarcPolicy || 'missing' }}"
+            },
+            {
+              "id": "p-pixels",
+              "name": "adPixels",
+              "type": "string",
+              "value": "={{ ($json.adPixels || []).join(', ') }}"
+            },
+            {
+              "id": "p-email-sms",
+              "name": "emailSmsApps",
+              "type": "string",
+              "value": "={{ ($json.appCategories?.emailSms || []).join(', ') }}"
+            },
+            {
+              "id": "p-reviews",
+              "name": "reviewApps",
+              "type": "string",
+              "value": "={{ ($json.appCategories?.reviews || []).join(', ') }}"
+            },
+            {
+              "id": "p-helpdesk",
+              "name": "helpdeskApps",
+              "type": "string",
+              "value": "={{ ($json.appCategories?.helpdesk || []).join(', ') }}"
+            },
+            {
+              "id": "p-skus",
+              "name": "productsSampled",
+              "type": "number",
+              "value": "={{ Number($json.catalog?.productsSampled || 0) }}"
+            },
+            {
+              "id": "p-price-median",
+              "name": "priceMedian",
+              "type": "number",
+              "value": "={{ Number($json.catalog?.priceMedian || 0) }}"
+            },
+            {
+              "id": "p-oos",
+              "name": "outOfStockRatio",
+              "type": "number",
+              "value": "={{ Number($json.catalog?.outOfStockRatio || 0) }}"
+            },
+            {
+              "id": "p-flags",
+              "name": "agencyFlags",
+              "type": "string",
+              "value": "={{ ($json.agencyFlags || []).join(', ') }}"
+            },
+            {
+              "id": "p-angle",
+              "name": "recommendedAngle",
+              "type": "string",
+              "value": "={{ ($json.adPixels || []).includes('Meta Pixel') && !($json.appCategories?.emailSms || []).includes('Klaviyo') ? 'Paid Meta traffic with no Klaviyo lifecycle retention detected' : ($json.agencyFlags || []).includes('RUNNING_ADS_NO_EMAIL_RETENTION_APP') ? 'Active paid ads without Klaviyo/Omnisend retention flows' : ($json.agencyFlags || []).includes('WEAK_OR_MISSING_DMARC') ? 'Missing/unenforced DMARC puts order & promo emails in spam' : ($json.agencyFlags || []).includes('NO_DETECTED_REVIEW_WIDGET') ? 'No social-proof review widget detected on storefront' : 'High catalog out-of-stock ratio impacting paid ROAS' }}"
+            },
+            {
+              "id": "p-instagram",
+              "name": "instagramUrl",
+              "type": "string",
+              "value": "={{ $json.contacts?.socials?.instagram || '' }}"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "set-priority-table",
+      "name": "Format Priority Agency Pitch Table",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1740, 120]
+    },
+    {
+      "parameters": {
+        "sortFieldsUi": {
+          "sortField": [
+            {
+              "fieldName": "priceMedian",
+              "order": "descending"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "sort-median-price",
+      "name": "Sort Priority Stores by Median Price",
+      "type": "n8n-nodes-base.sort",
+      "typeVersion": 1,
+      "position": [2040, 120]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "b-domain",
+              "name": "domain",
+              "type": "string",
+              "value": "={{ $json.domain }}"
+            },
+            {
+              "id": "b-store",
+              "name": "storeName",
+              "type": "string",
+              "value": "={{ $json.storeName || $json.domain }}"
+            },
+            {
+              "id": "b-platform",
+              "name": "platform",
+              "type": "string",
+              "value": "={{ $json.platform || 'unknown' }}"
+            },
+            {
+              "id": "b-apps",
+              "name": "installedApps",
+              "type": "string",
+              "value": "={{ ($json.installedApps || []).join(', ') }}"
+            },
+            {
+              "id": "b-pixels",
+              "name": "adPixels",
+              "type": "string",
+              "value": "={{ ($json.adPixels || []).join(', ') }}"
+            },
+            {
+              "id": "b-status",
+              "name": "qualificationStatus",
+              "type": "string",
+              "value": "baseline_no_urgent_gap"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "set-baseline-table",
+      "name": "Format Baseline Store Profile",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [1740, 300]
     }
   ],
   "connections": {
     "Manual Trigger": {
-      "main": [[{ "node": "Profile Shopify Stores", "type": "main", "index": 0 }]]
+      "main": [
+        [
+          {
+            "node": "Configure Store Domains & Rules",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configure Store Domains & Rules": {
+      "main": [
+        [
+          {
+            "node": "Profile Shopify & DTC Stores",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Profile Shopify & DTC Stores": {
+      "main": [
+        [
+          {
+            "node": "Filter Live Stores with Valid MX",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Live Stores with Valid MX": {
+      "main": [
+        [
+          {
+            "node": "Split High-Intent Agency Gaps",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split High-Intent Agency Gaps": {
+      "main": [
+        [
+          {
+            "node": "Format Priority Agency Pitch Table",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Baseline Store Profile",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Priority Agency Pitch Table": {
+      "main": [
+        [
+          {
+            "node": "Sort Priority Stores by Median Price",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
     }
   },
-  "settings": { "executionOrder": "v1" }
+  "settings": {
+    "executionOrder": "v1"
+  }
 }
