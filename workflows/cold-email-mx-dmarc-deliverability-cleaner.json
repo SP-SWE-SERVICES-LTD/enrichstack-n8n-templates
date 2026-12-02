@@ -3,55 +3,83 @@
   "nodes": [
     {
       "parameters": {
-        "content": "### How it works\nThis workflow cleans raw B2B prospect domain lists (from CSV, Google Sheets, Apollo, or JSON) in chunked batches of 25 via SplitInBatches before outbound campaigns. It calls EnrichStack's Flat-Rate Contact & MX Enricher on Apify to crawl the homepage plus up to 4 contact subpages per domain (`maxPagesPerDomain: 5`) while checking domain-level DNS MX records, SPF, DMARC policy, and mail provider (domain-level routing checks, not SMTP mailbox verification). Next, it splits leads into **Ready for Outreach (Google/M365 MX/DNS Ready)** with non-disposable `mxValid === true` emails versus **Risky / Unreachable** with accurate failure reasons.\n\n### Setup\n1. Copy your `APIFY_TOKEN` from [Apify Console -> Integrations](https://console.apify.com/account/integrations).\n2. In n8n, create a **Bearer Auth** (`httpBearerAuth`) credential using your `APIFY_TOKEN` and select it in **Enrich Contacts & Check MX/DMARC**.\n3. Open **Configure Prospect List & Rules** and paste your target domains (or wire an upstream Google Sheets / CSV node).\n4. Pricing: Flat `$3.50/1K` live domains + `$1.50/1K` MX/SPF/DMARC (`$5.00/1K` with defaults). Unreachable or blocked domains incur **$0** result fees (Apify actor-start fee applies per run).\n\n### Customization\nAdjust `allowedProviders` or `requireEnforcedDmarc` in **Configure Prospect List & Rules**, then connect **Sort MX/DNS Ready Leads (Personal First)** to Google Sheets, Airtable, or HubSpot. Built by EnrichStack (SP SWE Services Ltd).",
-        "height": 580,
-        "width": 460,
+        "content": "### How it works\nThis scheduled Google Sheets cleaner vets pending B2B prospect domains in batches of 25 via SplitInBatches with 3x retries and error logging before outbound campaigns. It calls EnrichStack's Flat-Rate Contact & MX Enricher on Apify to crawl the homepage plus up to 4 contact subpages per domain (`maxPagesPerDomain: 5`) while verifying domain-level DNS MX, SPF, DMARC, and mail provider (not SMTP mailbox checks). Valid Google/M365 leads with `mxValid === true` non-disposable emails upsert to Google Sheets and post one Slack digest; risky rows log exact reasons.\n\n### Setup\n1. Copy `APIFY_TOKEN` from [Apify Console -> Integrations](https://console.apify.com/account/integrations) into an n8n **Bearer Auth** (`httpBearerAuth`) credential and select it in **Enrich Contacts & Check MX/DMARC**.\n2. Connect Google Sheets and Slack credentials in the Sheet and Slack nodes.\n3. Create tabs `Prospects` (`domain`, `status=Pending`), `Ready for Outreach`, `Risky or Unreachable`, and `Errors`, then configure `spreadsheetId` and `slackChannel` in **Configure Prospect List & Rules**.\n4. Pricing: Flat `$3.50/1K` live domains + `$1.50/1K` MX/DMARC (`$5.00/1K`); dead domains incur **$0** result fees (Apify actor-start fee applies per run).\n\n### Customization\nEdit `allowedProviders` or `requireEnforcedDmarc` in the config node. Built by EnrichStack (SP SWE Services Ltd).",
+        "height": 640,
+        "width": 480,
         "color": 1
       },
       "id": "note-overview",
       "name": "Overview & Setup Guide",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [-300, -120]
+      "position": [
+        -340,
+        -120
+      ]
     },
     {
       "parameters": {
-        "content": "## 1. Chunked Input & DNS MX/DMARC Check\nSplit prospect domains into batches of 25 and enrich static-HTML contacts plus domain-level DNS MX, SPF, and DMARC.",
-        "height": 420,
-        "width": 1240,
+        "content": "## 1. Triggers & Prospect Sheet Input\nRun daily or manually, read Pending rows from Google Sheets, and normalize prospect domains.",
+        "height": 460,
+        "width": 800,
         "color": 7
       },
       "id": "note-stage-1",
-      "name": "Stage 1: Chunked Enrichment",
+      "name": "Stage 1: Triggers & Prospect Input",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [200, 0]
+      "position": [
+        180,
+        -40
+      ]
     },
     {
       "parameters": {
-        "content": "## 2. DNS Routing Gate & Provider Split\nSeparate Google Workspace / Microsoft 365 MX/DNS ready leads from unreachable, invalid-MX, or weak DMARC domains.",
-        "height": 420,
-        "width": 640,
+        "content": "## 2. Chunked Enrichment & Error Log\nProcess 25 domains per batch with 3x automatic retries and Google Sheets error logging.",
+        "height": 700,
+        "width": 880,
         "color": 7
       },
       "id": "note-stage-2",
-      "name": "Stage 2: Deliverability Gate",
+      "name": "Stage 2: Chunked MX/DMARC & Retry",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [1480, 0]
+      "position": [
+        1000,
+        -40
+      ]
     },
     {
       "parameters": {
-        "content": "## 3. MX/DNS Ready Sheet vs Risky Log\nOutput MX/DNS ready outreach rows sorted personal-first, while logging skipped domains with exact failure reasons.",
-        "height": 480,
-        "width": 660,
+        "content": "## 3. Deliverability Routing Gate\nDrop sentinels and separate Google/M365 MX/DNS ready leads from risky or unreachable domains.",
+        "height": 520,
+        "width": 680,
         "color": 7
       },
       "id": "note-stage-3",
-      "name": "Stage 3: CRM-Ready Output",
+      "name": "Stage 3: Deliverability Gate",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [2160, -20]
+      "position": [
+        1900,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 4. Ready/Risky Sheets & Slack Digest\nUpsert Ready and Risky tabs in Google Sheets and post one Slack run digest.",
+        "height": 560,
+        "width": 980,
+        "color": 7
+      },
+      "id": "note-stage-4",
+      "name": "Stage 4: Sheets Upsert & Slack Digest",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2600,
+        -40
+      ]
     },
     {
       "parameters": {},
@@ -59,17 +87,71 @@
       "name": "Manual Trigger",
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
-      "position": [240, 180]
+      "position": [
+        220,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1,
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "id": "trigger-schedule",
+      "name": "Schedule Trigger (Daily)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        220,
+        280
+      ]
     },
     {
       "parameters": {
         "assignments": {
           "assignments": [
             {
-              "id": "cfg-domains",
-              "name": "domains",
-              "type": "array",
-              "value": "={{ ['apify.com', 'stripe.com', 'spswe.co.uk', 'example.org'] }}"
+              "id": "cfg-sheet-id",
+              "name": "spreadsheetId",
+              "type": "string",
+              "value": "YOUR_GOOGLE_SHEET_ID"
+            },
+            {
+              "id": "cfg-in-sheet",
+              "name": "inputSheetName",
+              "type": "string",
+              "value": "Prospects"
+            },
+            {
+              "id": "cfg-ready-sheet",
+              "name": "readySheetName",
+              "type": "string",
+              "value": "Ready for Outreach"
+            },
+            {
+              "id": "cfg-risky-sheet",
+              "name": "riskySheetName",
+              "type": "string",
+              "value": "Risky or Unreachable"
+            },
+            {
+              "id": "cfg-err-sheet",
+              "name": "errorSheetName",
+              "type": "string",
+              "value": "Errors"
+            },
+            {
+              "id": "cfg-slack-chan",
+              "name": "slackChannel",
+              "type": "string",
+              "value": "#outreach-ops"
             },
             {
               "id": "cfg-max-pages",
@@ -97,20 +179,57 @@
       "name": "Configure Prospect List & Rules",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
-      "position": [460, 180]
+      "position": [
+        440,
+        200
+      ]
     },
     {
       "parameters": {
-        "fieldToSplitOut": "domains",
-        "options": {
-          "destinationFieldName": "domain"
-        }
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('Configure Prospect List & Rules').first().json.spreadsheetId }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "={{ $('Configure Prospect List & Rules').first().json.inputSheetName }}",
+          "mode": "name"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "status",
+              "lookupValue": "Pending"
+            }
+          ]
+        },
+        "options": {}
       },
-      "id": "split-out-domains",
-      "name": "Split Domains into Items",
-      "type": "n8n-nodes-base.splitOut",
-      "typeVersion": 1,
-      "position": [680, 180]
+      "id": "gs-read-prospects",
+      "name": "Read Pending Domains (Google Sheets)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        640,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const seen = new Set();\nconst out = [];\nfor (const item of $input.all()) {\n  const raw = item.json?.domain ?? item.json?.website ?? item.json?.url ?? item.json?.Domain ?? item.json?.Website ?? item.json?.URL ?? '';\n  let clean = String(raw).trim().toLowerCase();\n  if (!clean) continue;\n  clean = clean.replace(/^https?:\\/\\//, '').replace(/^www\\./, '').split(/[\\/?#]/)[0].trim();\n  if (!clean || !clean.includes('.') || seen.has(clean)) continue;\n  seen.add(clean);\n  out.push({ json: { domain: clean } });\n}\nreturn out;"
+      },
+      "id": "code-normalize-domains",
+      "name": "Normalize & Deduplicate Domains",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        840,
+        200
+      ]
     },
     {
       "parameters": {
@@ -121,7 +240,10 @@
       "name": "Batch Domains (25 per Call)",
       "type": "n8n-nodes-base.splitInBatches",
       "typeVersion": 3,
-      "position": [900, 180]
+      "position": [
+        1040,
+        180
+      ]
     },
     {
       "parameters": {
@@ -141,7 +263,10 @@
       "name": "Aggregate Domain Batch",
       "type": "n8n-nodes-base.aggregate",
       "typeVersion": 1,
-      "position": [1120, 280]
+      "position": [
+        1240,
+        300
+      ]
     },
     {
       "parameters": {
@@ -160,19 +285,108 @@
       "name": "Enrich Contacts & Check MX/DMARC",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [1320, 280],
-      "alwaysOutputData": true
+      "position": [
+        1460,
+        300
+      ],
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const valid = $input.all().filter((item) => item.json && typeof item.json.domain === 'string' && item.json.domain.length > 0);\nif (valid.length === 0) {\n  return [{ json: { _emptyBatchSentinel: true } }];\n}\nreturn valid;"
+        "jsCode": "const valid = $input.all().filter((item) => item.json && typeof item.json.domain === 'string' && item.json.domain.length > 0 && !(item.json.error && typeof item.json.error === 'object'));\nif (valid.length === 0) {\n  return [{ json: { _emptyBatchSentinel: true } }];\n}\nreturn valid;"
       },
       "id": "code-normalize-batch",
       "name": "Normalize Batch Results",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [1320, 420]
+      "position": [
+        1460,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "set-deliverability-error-ts",
+              "name": "timestamp",
+              "type": "string",
+              "value": "={{ $now.toISO() }}"
+            },
+            {
+              "id": "set-deliverability-error-stage",
+              "name": "stage",
+              "type": "string",
+              "value": "mx_dmarc_cleaning"
+            },
+            {
+              "id": "set-deliverability-error-domains",
+              "name": "domains",
+              "type": "string",
+              "value": "={{ Array.isArray($json.domains) ? $json.domains.join(', ') : (Array.isArray($('Aggregate Domain Batch').first().json.domains) ? $('Aggregate Domain Batch').first().json.domains.join(', ') : '') }}"
+            },
+            {
+              "id": "set-deliverability-error-msg",
+              "name": "errorMessage",
+              "type": "string",
+              "value": "={{ $json.error?.message || (typeof $json.error === 'string' ? $json.error : '') || $json.message || 'Apify batch request failed after retries' }}"
+            },
+            {
+              "id": "set-deliverability-error-status",
+              "name": "httpStatus",
+              "type": "string",
+              "value": "={{ $json.error?.status || $json.statusCode || '' }}"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "set-deliverability-error",
+      "name": "Format Enrichment Batch Error",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1680,
+        340
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "sheet",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('Configure Prospect List & Rules').first().json.spreadsheetId }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "={{ $('Configure Prospect List & Rules').first().json.errorSheetName }}",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "gs-log-deliverability-errors",
+      "name": "Log Batch Errors (Google Sheets)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        1680,
+        520
+      ]
     },
     {
       "parameters": {
@@ -203,7 +417,10 @@
       "name": "Drop Empty Batch Sentinels",
       "type": "n8n-nodes-base.filter",
       "typeVersion": 2.2,
-      "position": [1460, 180]
+      "position": [
+        1940,
+        140
+      ]
     },
     {
       "parameters": {
@@ -274,7 +491,10 @@
       "name": "Split MX/DNS Ready vs Risky / Unreachable",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
-      "position": [1560, 180]
+      "position": [
+        2140,
+        140
+      ]
     },
     {
       "parameters": {
@@ -305,7 +525,10 @@
       "name": "Drop Disposable Email Domains",
       "type": "n8n-nodes-base.filter",
       "typeVersion": 2.2,
-      "position": [1860, 100]
+      "position": [
+        2360,
+        60
+      ]
     },
     {
       "parameters": {
@@ -382,6 +605,12 @@
               "name": "deliverabilityStatus",
               "type": "string",
               "value": "mx_dns_ready_google_m365"
+            },
+            {
+              "id": "r-checked",
+              "name": "checkedAt",
+              "type": "string",
+              "value": "={{ $now.toISO() }}"
             }
           ]
         },
@@ -392,7 +621,10 @@
       "name": "Ready for Outreach (Google/M365 MX/DNS Ready)",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
-      "position": [2200, 100]
+      "position": [
+        2640,
+        60
+      ]
     },
     {
       "parameters": {
@@ -410,7 +642,79 @@
       "name": "Sort MX/DNS Ready Leads (Personal First)",
       "type": "n8n-nodes-base.sort",
       "typeVersion": 1,
-      "position": [2520, 100]
+      "position": [
+        2860,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "sheet",
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('Configure Prospect List & Rules').first().json.spreadsheetId }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "={{ $('Configure Prospect List & Rules').first().json.readySheetName }}",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "domain"
+          ],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "gs-upsert-ready",
+      "name": "Upsert Ready Leads (Google Sheets)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        3080,
+        -20
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const items = $input.all().map((i) => i.json).filter((r) => r && r.domain);\nif (items.length === 0) return [];\nconst cfg = $('Configure Prospect List & Rules').first().json;\nconst top = items.slice(0, 5).map((r, idx) => `${idx + 1}. *${r.domain}* \u2014 ${r.bestEmail} (${r.bestEmailType}, ${r.emailProvider}, DMARC: ${r.dmarcPolicy})`);\nconst sheetUrl = cfg.spreadsheetId && cfg.spreadsheetId !== 'YOUR_GOOGLE_SHEET_ID' ? `\\nSheet: https://docs.google.com/spreadsheets/d/${cfg.spreadsheetId}` : '';\nreturn [{ json: { readyCount: items.length, slackMessage: `*EnrichStack Deliverability Digest*: ${items.length} MX/DNS ready lead(s) upserted to \\`${cfg.readySheetName || 'Ready for Outreach'}\\`.\\n${top.join('\\n')}${sheetUrl}` } }];"
+      },
+      "id": "code-slack-digest-3",
+      "name": "Summarize Deliverability Run for Slack",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3080,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "post",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Configure Prospect List & Rules').first().json.slackChannel }}",
+          "mode": "name"
+        },
+        "text": "={{ $json.slackMessage }}",
+        "otherOptions": {}
+      },
+      "id": "slack-post-deliverability-digest",
+      "name": "Post Deliverability Digest (Slack)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        3320,
+        180
+      ]
     },
     {
       "parameters": {
@@ -475,6 +779,12 @@
               "name": "error",
               "type": "string",
               "value": "={{ $json.error || '' }}"
+            },
+            {
+              "id": "u-checked",
+              "name": "checkedAt",
+              "type": "string",
+              "value": "={{ $now.toISO() }}"
             }
           ]
         },
@@ -485,7 +795,43 @@
       "name": "Risky / Unreachable",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
-      "position": [2200, 300]
+      "position": [
+        2640,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "sheet",
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('Configure Prospect List & Rules').first().json.spreadsheetId }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "={{ $('Configure Prospect List & Rules').first().json.riskySheetName }}",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "domain"
+          ],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "gs-upsert-risky",
+      "name": "Upsert Risky Leads (Google Sheets)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2880,
+        320
+      ]
     }
   ],
   "connections": {
@@ -500,18 +846,40 @@
         ]
       ]
     },
-    "Configure Prospect List & Rules": {
+    "Schedule Trigger (Daily)": {
       "main": [
         [
           {
-            "node": "Split Domains into Items",
+            "node": "Configure Prospect List & Rules",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Split Domains into Items": {
+    "Configure Prospect List & Rules": {
+      "main": [
+        [
+          {
+            "node": "Read Pending Domains (Google Sheets)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Pending Domains (Google Sheets)": {
+      "main": [
+        [
+          {
+            "node": "Normalize & Deduplicate Domains",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize & Deduplicate Domains": {
       "main": [
         [
           {
@@ -556,6 +924,29 @@
         [
           {
             "node": "Normalize Batch Results",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Enrichment Batch Error",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Normalize Batch Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Enrichment Batch Error": {
+      "main": [
+        [
+          {
+            "node": "Log Batch Errors (Google Sheets)",
             "type": "main",
             "index": 0
           }
@@ -618,6 +1009,44 @@
         [
           {
             "node": "Sort MX/DNS Ready Leads (Personal First)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sort MX/DNS Ready Leads (Personal First)": {
+      "main": [
+        [
+          {
+            "node": "Upsert Ready Leads (Google Sheets)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Summarize Deliverability Run for Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarize Deliverability Run for Slack": {
+      "main": [
+        [
+          {
+            "node": "Post Deliverability Digest (Slack)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Risky / Unreachable": {
+      "main": [
+        [
+          {
+            "node": "Upsert Risky Leads (Google Sheets)",
             "type": "main",
             "index": 0
           }

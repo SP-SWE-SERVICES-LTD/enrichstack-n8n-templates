@@ -1,85 +1,58 @@
-# EnrichStack by SP SWE Services Ltd — Free MIT n8n B2B Lead Enrichment Templates
+# EnrichStack — Production n8n B2B Enrichment & Deliverability Pipelines
 
-Ready-to-import, MIT-licensed **n8n workflow templates** powered by **[EnrichStack](https://apify.com/enrichstack)** Pay-Per-Event Apify Actors (built by **[SP SWE Services Ltd](https://spswe.co.uk)**).
+Ready-to-import **n8n** workflows built by **EnrichStack ([SP SWE Services Ltd](https://spswe.co.uk))**, powered by flat-rate Pay-Per-Event Apify Actors ([`apify.com/enrichstack`](https://apify.com/enrichstack)).
 
-- **Flat per-domain billing** — never pay unpredictable 10x per-subpage scraping multipliers.
-- **Zero result fees on unreachable or blocked domains** — `isLive: false` emits zero per-domain events (Apify's platform `apify-actor-start` fee still applies once per run).
-- **`SplitInBatches` (25 domains/batch) with empty-batch sentinel handling** — safely processes large domain lists against Standby's 50-domain-per-request limit without silent truncation.
-- **Pure HTTP + Cheerio + native DNS (256 MB default)** — static-HTML extraction + domain-level DNS checks (no headless browser overhead, and no SMTP mailbox-existence probing).
-- **n8n Creators ready** — built-in yellow setup sticky notes, gray stage annotations, native `httpBearerAuth` credential slots (zero hardcoded secrets), and flat CRM-ready outputs.
+Every workflow runs on a schedule or manually, reads pending domains from **Google Sheets**, processes in chunked batches of 25 via `SplitInBatches` with `3x` automatic retries and structured **Google Sheets** error logging, upserts structured results back to Sheets, and posts a single run summary to **Slack**.
 
-![EnrichStack n8n Lead Enrichment & Qualification Workflow](./assets/enrichstack-n8n-flow.png)
+- Pure HTTP + native DNS (zero headless browser bloat)
+- Flat per-domain pricing (`$0` result fees on dead, unreachable, blocked, or non-e-commerce domains; Apify actor-start fee applies per run)
+- Standby MCP support (`uk.co.spswe/enrichstack` on the Official MCP Registry)
 
 ---
 
-## Included MIT n8n Workflow Templates (3 Ready-to-Import Workflows)
+## Included Workflows (`workflows/`)
 
-| # | Template File | Use Case & Target ICP | Powered By | Output |
-| :--- | :--- | :--- | :--- | :--- |
-| **1** | [`workflows/google-maps-to-agency-outreach.json`](./workflows/google-maps-to-agency-outreach.json) | **B2B Lead Enrichment, MX Verification & SEO/GEO Pitch Qualifier** — batches domains (`SplitInBatches`, 25/batch) into a scored agency outreach table with `robots.txt` AI crawler & factual `/llms.txt` checks. | Contact & MX Enricher + SEO/Pixel/GEO Qualifier | Sorted high-`pitchScore` CRM table with `bestEmail`, `emailProvider`, `dmarcPolicy`, `geoAiScore`, `opportunityFlags`, and `topPitchHook` |
-| **2** | [`workflows/shopify-agency-qualifier.json`](./workflows/shopify-agency-qualifier.json) | **Shopify & DTC Store Deep Profiler & Agency Lead Qualifier** — batches stores (`SplitInBatches`, 25/batch) to profile Shopify, WooCommerce, BigCommerce & Magento storefronts for 35+ apps, static-HTML pixels, `/products.json` median price & OOS ratio, and DMARC. | Shopify Deep Store Profiler | Splits **Priority Agency Pitch Table** (e.g. Meta Pixel without Klaviyo, weak DMARC, missing reviews) sorted by median SKU price vs **Baseline Store Profile** |
-| **3** | [`workflows/cold-email-mx-dmarc-deliverability-cleaner.json`](./workflows/cold-email-mx-dmarc-deliverability-cleaner.json) | **Cold Email List Cleaner (Domain MX, SPF, DMARC & Google/M365 Router)** — batches domains (`SplitInBatches`, 25/batch) and enforces strict `mxValid === true` gating on `bestEmail` to drop dead sites, missing/invalid MX, disposable domains, and risky `p=none` DMARC records. | Flat-Rate Contact & MX Enricher | Splits **`Ready for Outreach (Google/M365 Verified)`** (sorted personal-email first) vs **`Risky / Unreachable`** audit sheet with exact `riskReason` |
+### 1. B2B Domain Enrichment, DNS MX/DMARC Check & Technical SEO / AI-Crawler Qualifier
+File: [`workflows/google-maps-to-agency-outreach.json`](./workflows/google-maps-to-agency-outreach.json)
 
----
+Reads pending prospect domains from Google Sheets (`Prospects` tab, `status = Pending`) on a weekly schedule or manual run and runs two chunked passes (`25` domains per call):
+1. **[Flat-Rate Website Contact, Team & MX-Verified Email Enricher](https://apify.com/enrichstack/flat-rate-contact-mx-enricher)** (`$3.50/1K` live domains + `$1.50/1K` MX/SPF/DMARC)
+   - Extracts static-HTML emails, phones, team names, and social links alongside domain-level DNS MX provider, SPF, and DMARC checks (domain-level routing checks, not SMTP mailbox checks).
+   - Routes unreachable or invalid-MX rows straight to the `Skipped` sheet with `skipReason` before Pass 2 runs.
+2. **[Agency Lead Qualifier: SEO, Ad Pixels & AI-Search (GEO) Scorer](https://apify.com/enrichstack/agency-seo-pixel-geo-qualifier)** (`$8.00/1K` live domains)
+   - Audits SEO basics, static ad pixels, XML sitemaps, `robots.txt` AI-crawler rules (`GPTBot`/`ClaudeBot`), `/llms.txt` status, and DNS DMARC enforcement.
+   - Merges contact and audit signals, upserts rows meeting `minPitchScore` to `Qualified Leads` (or `Skipped`), logs batch errors to `Errors`, and posts one Slack summary digest.
 
-## Live Dataset Preview
+### 2. Shopify & E-Commerce Store Profiler & Technical Gap Qualifier
+File: [`workflows/shopify-agency-qualifier.json`](./workflows/shopify-agency-qualifier.json)
 
-Every EnrichStack Actor emits strict, flat dataset schemas ready for Google Sheets, Airtable, HubSpot, Clay, Smartlead, or Instantly — automatically isolating unreachable/NXDOMAIN records with **$0.00** per-domain result charges:
+Profiles pending e-commerce domains (`Stores` tab, `status = Pending`) via:
+- **[Shopify Deep Store Profiler: Apps, Pixels, Catalog & Contacts](https://apify.com/enrichstack/shopify-deep-store-profiler)** (`$5.00/1K` live e-commerce stores)
+  - Detects platform, Shopify theme, installed apps, static ad pixels, `/products.json` catalog stats (preserving `null` medians cleanly without zero-price distortion), contacts, and DNS MX/SPF/DMARC.
+  - Upserts stores with deterministic gaps (`WEAK_OR_MISSING_DMARC` or `HIGH_OUT_OF_STOCK_RATIO`) to `Priority Stores`, logs baseline stores to `Baseline Stores`, logs batch errors to `Errors`, and posts one Slack digest.
 
-![EnrichStack Apify Batch Dataset Output](./assets/enrichstack-dataset.png)
+### 3. Cold Email List Cleaner: Domain DNS MX, SPF & DMARC Router (Google/M365)
+File: [`workflows/cold-email-mx-dmarc-deliverability-cleaner.json`](./workflows/cold-email-mx-dmarc-deliverability-cleaner.json)
 
----
-
-## Pricing Comparison: Flat Per-Domain vs Per-Page Scrapers
-
-| Cost & Architecture Factor | EnrichStack (SP SWE Services Ltd) | Typical Per-Page / Browser Scrapers |
-| :--- | :--- | :--- |
-| **Contact + MX/SPF/DMARC (1,000 live companies)** | **`$3.50`** contacts + **`$1.50`** MX/DMARC = **`$5.00` flat** (crawls up to 10 subpages per domain) | `$25–$60+` (5–15 subpages billed per domain) + separate MX verification API |
-| **Shopify Store + 35+ Apps + Pixels + `/products.json` + DMARC (1,000 live stores)** | **`$5.00` flat** (plus optional `$0.50/1K` individual product rows when `includeFullProductList` is enabled) | `$99–$499/mo` SaaS subscriptions or slow headless browser runs |
-| **SEO + Ad Pixels + DMARC + AI-Search GEO (`/llms.txt` & AI Bots) (1,000 live domains)** | **`$8.00` flat** (strict HTML soft-404 rejection + factual `topPitchHook`) | Multiple chained APIs + custom LLM scoring |
-| **Dead / parked / unreachable domains** | **Zero result fees** (`isLive: false` emits zero per-domain events; platform `apify-actor-start` still applies once per run) | Billed full browser compute & failed page events |
-| **Runtime & compute footprint** | **Pure HTTP + Cheerio + native DNS** (`256 MB` default container memory) | Heavy Chromium/Playwright overhead |
-
-> **Scope Note:** EnrichStack Actors inspect **static initial HTML**, public JSON/XML/text endpoints (`/products.json`, `/robots.txt`, `/llms.txt`, `/sitemap.xml`), and **domain-level DNS records** (`MX`, `SPF`, `DMARC`). Client-side scripts injected exclusively via GTM/tag managers may not appear in static HTML, and domain-level MX/DMARC checks do not perform SMTP mailbox-existence probing.
-
----
-
-## Direct Apify Store Actors & MCP Server
-
-Run any Actor directly on Apify Store, via REST API, or through **Apify MCP Server** (`mcp.apify.com`) from Claude Desktop, Cursor, or n8n AI Agents:
-
-1. **[Website Contact Scraper & Email Extractor (Flat-Rate MX/DMARC)](https://apify.com/enrichstack/flat-rate-contact-mx-enricher)** — `$3.50/1K` live domains + `$1.50/1K` MX/SPF/DMARC (zero result fees on unreachable domains)
-2. **[Shopify Store Scraper, App Detector & Tech Stack Profiler](https://apify.com/enrichstack/shopify-deep-store-profiler)** — `$5.00/1K` live stores + `$0.50/1K` optional product rows (zero result fees on unreachable domains)
-3. **[SEO Audit, Ad Pixel & AI Search GEO (`llms.txt`) Qualifier](https://apify.com/enrichstack/agency-seo-pixel-geo-qualifier)** — `$8.00/1K` live domains (zero result fees on unreachable domains)
-
-### Connect All 3 Actors via Apify MCP Server
-
-```json
-{
-  "mcpServers": {
-    "enrichstack": {
-      "url": "https://mcp.apify.com/?tools=enrichstack/flat-rate-contact-mx-enricher,enrichstack/shopify-deep-store-profiler,enrichstack/agency-seo-pixel-geo-qualifier",
-      "headers": {
-        "Authorization": "Bearer YOUR_APIFY_TOKEN"
-      }
-    }
-  }
-}
-```
+Runs daily or manually against `Prospects` (`status = Pending`) before outbound campaigns:
+- Calls **[Flat-Rate Website Contact, Team & MX-Verified Email Enricher](https://apify.com/enrichstack/flat-rate-contact-mx-enricher)** (`$3.50/1K` live domains + `$1.50/1K` MX/SPF/DMARC; homepage plus up to 4 contact subpages per domain).
+- Filters to live domains with valid MX, non-disposable `mxValid === true` emails, allowed mail providers (`Google Workspace` / `Microsoft 365`), and enforced DMARC (`reject` / `quarantine`).
+- Upserts clean leads (sorted personal-first) to `Ready for Outreach`, writes failures with exact `riskReason` codes to `Risky or Unreachable`, logs batch errors to `Errors`, and posts one Slack digest.
 
 ---
 
-## Quick Setup in n8n (Under 2 Minutes)
+## Setup in n8n
 
-1. Download any `.json` workflow from [`workflows/`](./workflows/).
-2. In n8n, open a workflow canvas and select **Import from File**.
-3. Copy your `APIFY_TOKEN` from [Apify Console -> Integrations](https://console.apify.com/account/integrations).
-4. In n8n, create a **Bearer Auth** (`httpBearerAuth`) credential using your `APIFY_TOKEN` and attach it to the Apify HTTP Request node(s).
-5. Edit the **Configure ...** `Edit Fields (Set)` node with your target domains (or connect an upstream Google Sheets / CSV / Webhook trigger) and click **Test workflow**.
+1. **Import JSON:** Download any workflow from `workflows/` and choose **Import from File** in n8n.
+2. **Apify Bearer Auth (`httpBearerAuth`):** Copy your `APIFY_TOKEN` from [Apify Console -> Integrations](https://console.apify.com/account/integrations), create a standard **Bearer Auth** (`httpBearerAuth`) credential in n8n, and select it on every EnrichStack HTTP Request node.
+3. **Google Sheets & Slack Credentials:** Connect your Google Sheets OAuth2 credential on the Sheet nodes and your Slack credential on the Slack digest node.
+4. **Prepare Spreadsheet Tabs:** Create a Google Sheet with an input tab (`Prospects` or `Stores`, with columns `domain` and `status` set to `Pending` on queued rows), the workflow's two output tabs (e.g., `Qualified Leads` + `Skipped`, `Priority Stores` + `Baseline Stores`, or `Ready for Outreach` + `Risky or Unreachable`), and an `Errors` tab.
+5. **Configure & Run:** Set `spreadsheetId`, tab names, and `slackChannel` in the workflow's **Configure ...** node, then click **Test workflow** or activate the **Schedule Trigger**.
 
 ---
 
-## License & Maintainer
+## Support & License
 
-Released under the **[MIT License](./LICENSE)**.  
-Maintained by **[SP SWE Services Ltd](https://spswe.co.uk)** (`contact@spswe.co.uk`) · [Apify Publisher Profile](https://apify.com/enrichstack).
+- **Maintainer:** SP SWE Services Ltd ([`https://spswe.co.uk`](https://spswe.co.uk) · `contact@spswe.co.uk`)
+- **Free Cost Calculator:** [`https://spswe.co.uk/tools/enrichment-cost-calculator`](https://spswe.co.uk/tools/enrichment-cost-calculator)
+- **License:** MIT

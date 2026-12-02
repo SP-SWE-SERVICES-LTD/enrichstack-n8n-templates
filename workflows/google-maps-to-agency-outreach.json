@@ -3,55 +3,83 @@
   "nodes": [
     {
       "parameters": {
-        "content": "### How it works\nThis workflow turns a supplied list of prospect domains (such as an export from Google Maps, Apollo, or a CRM) into a prioritized technical audit table. It splits domains into batches of 25 via SplitInBatches to avoid sync HTTP timeouts, calls EnrichStack's Flat-Rate Contact & MX Enricher to extract static-HTML contacts and domain-level DNS MX/SPF/DMARC routing (not SMTP mailbox checks), filters to live domains with valid MX, and runs chunked technical SEO, XML sitemap, robots.txt AI-crawler, and DNS DMARC audits before merging and sorting results.\n\n### Setup\n1. Copy your `APIFY_TOKEN` from [Apify Console -> Integrations](https://console.apify.com/account/integrations).\n2. In n8n, create a **Bearer Auth** (`httpBearerAuth`) credential with your `APIFY_TOKEN` and select it in both Apify HTTP Request nodes.\n3. Open **Configure Prospect Domains & Filters** and replace the sample `domains` array with your supplied domain list.\n4. Pricing: Contact & MX Enricher bills `$3.50/1K` live domains + `$1.50/1K` MX/DMARC (`$5.00/1K` with defaults); Technical SEO Auditor bills `$8.00/1K` live domains. Unreachable or blocked domains incur **$0** result fees (Apify actor-start fee applies per run).\n\n### Customization\nChange `agencyVerticalPreset` or `minPitchScore` (supports `0`) in the config node. Connect **Format Actionable Outreach Table** to Google Sheets, Airtable, or HubSpot. Static-HTML scope excludes GTM-only tags. Built by EnrichStack (SP SWE Services Ltd).",
-        "height": 580,
-        "width": 460,
+        "content": "### How it works\nThis scheduled Google Sheets pipeline enriches pending B2B prospect domains in chunked batches of 25 via SplitInBatches with automatic retries and error logging. Pass 1 calls EnrichStack's Flat-Rate Contact & MX Enricher on Apify to extract static-HTML contacts and verify domain-level DNS MX/SPF/DMARC routing (not SMTP mailbox checks). Valid domains continue to Pass 2 for technical SEO, sitemap, AI-crawler (`robots.txt`/`/llms.txt`), and DMARC audits. Qualified leads upsert to Google Sheets and post a Slack digest; skipped rows and batch errors log cleanly.\n\n### Setup\n1. Copy `APIFY_TOKEN` from [Apify Console -> Integrations](https://console.apify.com/account/integrations) into an n8n **Bearer Auth** (`httpBearerAuth`) credential and attach it to both Apify HTTP nodes.\n2. Connect Google Sheets and Slack credentials in the Sheet and Slack nodes.\n3. Create tabs `Prospects` (columns `domain`, `status=Pending`), `Qualified Leads`, `Skipped`, and `Errors`, then set `spreadsheetId` and `slackChannel` in **Configure Prospect Domains & Filters**.\n4. Pricing: Contact & MX bills `$3.50/1K` + `$1.50/1K` MX/DMARC (`$5.00/1K`); Technical SEO Auditor bills `$8.00/1K`. Dead domains incur **$0** result fees (Apify actor-start fee applies per run).\n\n### Customization\nEdit `agencyVerticalPreset`, `minPitchScore` (supports `0`), or tab names in the config node. Built by EnrichStack (SP SWE Services Ltd).",
+        "height": 640,
+        "width": 480,
         "color": 1
       },
       "id": "note-overview",
       "name": "Overview & Setup Guide",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [-300, -120]
+      "position": [
+        -340,
+        -120
+      ]
     },
     {
       "parameters": {
-        "content": "## 1. Input & Chunked Contact/MX Pass\nSplit supplied domains into batches of 25 and enrich static-HTML contacts plus domain-level DNS MX/DMARC.",
-        "height": 420,
-        "width": 1240,
+        "content": "## 1. Triggers & Google Sheets Input\nRun on schedule or manually, read Pending rows from Google Sheets, and normalize domains.",
+        "height": 460,
+        "width": 800,
         "color": 7
       },
       "id": "note-stage-1",
-      "name": "Stage 1: Chunked Contact & MX",
+      "name": "Stage 1: Triggers & Sheet Input",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [200, 0]
+      "position": [
+        180,
+        -40
+      ]
     },
     {
       "parameters": {
-        "content": "## 2. MX Gate & Chunked SEO/AI-Crawler Audit\nKeep live domains with valid MX, then audit in batches of 25 for SEO, sitemaps, robots.txt AI bots, and DMARC.",
-        "height": 420,
-        "width": 1180,
+        "content": "## 2. Chunked Contact/MX & Retry Log\nProcess 25 domains per batch with 3x automatic retries and Google Sheets error logging.",
+        "height": 700,
+        "width": 880,
         "color": 7
       },
       "id": "note-stage-2",
-      "name": "Stage 2: Chunked Audit",
+      "name": "Stage 2: Chunked Contact & MX",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [1480, 0]
+      "position": [
+        1000,
+        -40
+      ]
     },
     {
       "parameters": {
-        "content": "## 3. Merge, Filter & Outreach Table\nJoin contacts with audit results by domain, filter by minPitchScore, sort descending, and emit clean CRM columns.",
-        "height": 420,
-        "width": 1060,
+        "content": "## 3. MX Gate & Chunked SEO/AI Audit\nRoute unreachable rows to Skipped and audit valid MX domains for SEO, AI crawlers, and DMARC.",
+        "height": 700,
+        "width": 1160,
         "color": 7
       },
       "id": "note-stage-3",
-      "name": "Stage 3: Qualified Table",
+      "name": "Stage 3: MX Gate & SEO/AI Audit",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
-      "position": [2700, 0]
+      "position": [
+        1920,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 4. Qualify, Upsert Sheets & Slack\nMerge contacts with audit signals, upsert Qualified or Skipped tabs, and post one Slack digest.",
+        "height": 620,
+        "width": 1380,
+        "color": 7
+      },
+      "id": "note-stage-4",
+      "name": "Stage 4: Sheets Upsert & Slack Digest",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3100,
+        -40
+      ]
     },
     {
       "parameters": {},
@@ -59,17 +87,74 @@
       "name": "Manual Trigger",
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
-      "position": [240, 180]
+      "position": [
+        220,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "weeksInterval": 1,
+              "triggerAtDay": [
+                1
+              ],
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "id": "trigger-schedule",
+      "name": "Schedule Trigger (Weekly)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        220,
+        280
+      ]
     },
     {
       "parameters": {
         "assignments": {
           "assignments": [
             {
-              "id": "cfg-domains",
-              "name": "domains",
-              "type": "array",
-              "value": "={{ ['apify.com', 'stripe.com', 'spswe.co.uk', 'example.org'] }}"
+              "id": "cfg-sheet-id",
+              "name": "spreadsheetId",
+              "type": "string",
+              "value": "YOUR_GOOGLE_SHEET_ID"
+            },
+            {
+              "id": "cfg-in-sheet",
+              "name": "inputSheetName",
+              "type": "string",
+              "value": "Prospects"
+            },
+            {
+              "id": "cfg-qual-sheet",
+              "name": "qualifiedSheetName",
+              "type": "string",
+              "value": "Qualified Leads"
+            },
+            {
+              "id": "cfg-skip-sheet",
+              "name": "skippedSheetName",
+              "type": "string",
+              "value": "Skipped"
+            },
+            {
+              "id": "cfg-err-sheet",
+              "name": "errorSheetName",
+              "type": "string",
+              "value": "Errors"
+            },
+            {
+              "id": "cfg-slack-chan",
+              "name": "slackChannel",
+              "type": "string",
+              "value": "#b2b-leads"
             },
             {
               "id": "cfg-preset",
@@ -97,20 +182,57 @@
       "name": "Configure Prospect Domains & Filters",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
-      "position": [460, 180]
+      "position": [
+        440,
+        200
+      ]
     },
     {
       "parameters": {
-        "fieldToSplitOut": "domains",
-        "options": {
-          "destinationFieldName": "domain"
-        }
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('Configure Prospect Domains & Filters').first().json.spreadsheetId }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "={{ $('Configure Prospect Domains & Filters').first().json.inputSheetName }}",
+          "mode": "name"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "status",
+              "lookupValue": "Pending"
+            }
+          ]
+        },
+        "options": {}
       },
-      "id": "split-out-domains",
-      "name": "Split Domains into Items",
-      "type": "n8n-nodes-base.splitOut",
-      "typeVersion": 1,
-      "position": [680, 180]
+      "id": "gs-read-prospects",
+      "name": "Read Pending Domains (Google Sheets)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        640,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const seen = new Set();\nconst out = [];\nfor (const item of $input.all()) {\n  const raw = item.json?.domain ?? item.json?.website ?? item.json?.url ?? item.json?.Domain ?? item.json?.Website ?? item.json?.URL ?? '';\n  let clean = String(raw).trim().toLowerCase();\n  if (!clean) continue;\n  clean = clean.replace(/^https?:\\/\\//, '').replace(/^www\\./, '').split(/[\\/?#]/)[0].trim();\n  if (!clean || !clean.includes('.') || seen.has(clean)) continue;\n  seen.add(clean);\n  out.push({ json: { domain: clean } });\n}\nreturn out;"
+      },
+      "id": "code-normalize-domains",
+      "name": "Normalize & Deduplicate Domains",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        840,
+        200
+      ]
     },
     {
       "parameters": {
@@ -121,7 +243,10 @@
       "name": "Batch Domains for Enrichment (25)",
       "type": "n8n-nodes-base.splitInBatches",
       "typeVersion": 3,
-      "position": [900, 180]
+      "position": [
+        1040,
+        180
+      ]
     },
     {
       "parameters": {
@@ -141,7 +266,10 @@
       "name": "Aggregate Enrichment Batch",
       "type": "n8n-nodes-base.aggregate",
       "typeVersion": 1,
-      "position": [1120, 280]
+      "position": [
+        1240,
+        300
+      ]
     },
     {
       "parameters": {
@@ -160,19 +288,77 @@
       "name": "Enrich Contacts & Check DNS MX",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [1320, 280],
-      "alwaysOutputData": true
+      "position": [
+        1460,
+        300
+      ],
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const valid = $input.all().filter((item) => item.json && typeof item.json.domain === 'string' && item.json.domain.length > 0);\nif (valid.length === 0) {\n  return [{ json: { _emptyBatchSentinel: true } }];\n}\nreturn valid;"
+        "jsCode": "const valid = $input.all().filter((item) => item.json && typeof item.json.domain === 'string' && item.json.domain.length > 0 && !(item.json.error && typeof item.json.error === 'object'));\nif (valid.length === 0) {\n  return [{ json: { _emptyBatchSentinel: true } }];\n}\nreturn valid;"
       },
       "id": "code-normalize-enrichment-batch",
       "name": "Normalize Enrichment Batch",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [1320, 420]
+      "position": [
+        1460,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "set-enrich-error-ts",
+              "name": "timestamp",
+              "type": "string",
+              "value": "={{ $now.toISO() }}"
+            },
+            {
+              "id": "set-enrich-error-stage",
+              "name": "stage",
+              "type": "string",
+              "value": "contact_mx_enrichment"
+            },
+            {
+              "id": "set-enrich-error-domains",
+              "name": "domains",
+              "type": "string",
+              "value": "={{ Array.isArray($json.domains) ? $json.domains.join(', ') : (Array.isArray($('Aggregate Enrichment Batch').first().json.domains) ? $('Aggregate Enrichment Batch').first().json.domains.join(', ') : '') }}"
+            },
+            {
+              "id": "set-enrich-error-msg",
+              "name": "errorMessage",
+              "type": "string",
+              "value": "={{ $json.error?.message || (typeof $json.error === 'string' ? $json.error : '') || $json.message || 'Apify batch request failed after retries' }}"
+            },
+            {
+              "id": "set-enrich-error-status",
+              "name": "httpStatus",
+              "type": "string",
+              "value": "={{ $json.error?.status || $json.statusCode || '' }}"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "set-enrich-error",
+      "name": "Format Enrichment Batch Error",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1680,
+        340
+      ]
     },
     {
       "parameters": {
@@ -194,7 +380,31 @@
                 "operation": "true",
                 "singleValue": true
               }
-            },
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "filter-drop-enrichment-sentinels",
+      "name": "Drop Empty Enrichment Sentinels",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        1680,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "version": 2,
+            "leftValue": "",
+            "caseSensitive": true,
+            "typeValidation": "strict"
+          },
+          "combinator": "and",
+          "conditions": [
             {
               "id": "cond-live",
               "leftValue": "={{ Boolean($json.isLive) }}",
@@ -219,11 +429,14 @@
         },
         "options": {}
       },
-      "id": "filter-live-mx",
-      "name": "Keep Live Domains with Valid MX",
-      "type": "n8n-nodes-base.filter",
+      "id": "if-live-mx-split",
+      "name": "Split Live & Valid MX vs Unreachable",
+      "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
-      "position": [1540, 160]
+      "position": [
+        1960,
+        140
+      ]
     },
     {
       "parameters": {
@@ -234,7 +447,10 @@
       "name": "Batch Domains for Audit (25)",
       "type": "n8n-nodes-base.splitInBatches",
       "typeVersion": 3,
-      "position": [1800, 120]
+      "position": [
+        2200,
+        100
+      ]
     },
     {
       "parameters": {
@@ -254,7 +470,10 @@
       "name": "Aggregate Audit Batch",
       "type": "n8n-nodes-base.aggregate",
       "typeVersion": 1,
-      "position": [2040, 240]
+      "position": [
+        2420,
+        220
+      ]
     },
     {
       "parameters": {
@@ -273,19 +492,108 @@
       "name": "Audit Technical SEO, DMARC & AI Crawlers",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
-      "position": [2300, 240],
-      "alwaysOutputData": true
+      "position": [
+        2640,
+        220
+      ],
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 3000,
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
         "mode": "runOnceForAllItems",
-        "jsCode": "const valid = $input.all().filter((item) => item.json && typeof item.json.domain === 'string' && item.json.domain.length > 0);\nif (valid.length === 0) {\n  return [{ json: { _emptyBatchSentinel: true } }];\n}\nreturn valid;"
+        "jsCode": "const valid = $input.all().filter((item) => item.json && typeof item.json.domain === 'string' && item.json.domain.length > 0 && !(item.json.error && typeof item.json.error === 'object'));\nif (valid.length === 0) {\n  return [{ json: { _emptyBatchSentinel: true } }];\n}\nreturn valid;"
       },
       "id": "code-normalize-audit-batch",
       "name": "Normalize Audit Batch",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
-      "position": [2300, 380]
+      "position": [
+        2640,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "set-audit-error-ts",
+              "name": "timestamp",
+              "type": "string",
+              "value": "={{ $now.toISO() }}"
+            },
+            {
+              "id": "set-audit-error-stage",
+              "name": "stage",
+              "type": "string",
+              "value": "seo_geo_audit"
+            },
+            {
+              "id": "set-audit-error-domains",
+              "name": "domains",
+              "type": "string",
+              "value": "={{ Array.isArray($json.domains) ? $json.domains.join(', ') : (Array.isArray($('Aggregate Audit Batch').first().json.domains) ? $('Aggregate Audit Batch').first().json.domains.join(', ') : '') }}"
+            },
+            {
+              "id": "set-audit-error-msg",
+              "name": "errorMessage",
+              "type": "string",
+              "value": "={{ $json.error?.message || (typeof $json.error === 'string' ? $json.error : '') || $json.message || 'Apify batch request failed after retries' }}"
+            },
+            {
+              "id": "set-audit-error-status",
+              "name": "httpStatus",
+              "type": "string",
+              "value": "={{ $json.error?.status || $json.statusCode || '' }}"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "set-audit-error",
+      "name": "Format Audit Batch Error",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        2860,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "sheet",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('Configure Prospect Domains & Filters').first().json.spreadsheetId }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "={{ $('Configure Prospect Domains & Filters').first().json.errorSheetName }}",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "gs-log-errors",
+      "name": "Log Batch Errors (Google Sheets)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2860,
+        520
+      ]
     },
     {
       "parameters": {
@@ -316,7 +624,10 @@
       "name": "Drop Empty Audit Sentinels",
       "type": "n8n-nodes-base.filter",
       "typeVersion": 2.2,
-      "position": [2520, 180]
+      "position": [
+        2860,
+        120
+      ]
     },
     {
       "parameters": {
@@ -329,7 +640,10 @@
       "name": "Merge Contacts & Audit Signals",
       "type": "n8n-nodes-base.merge",
       "typeVersion": 3.1,
-      "position": [2740, 180]
+      "position": [
+        3120,
+        120
+      ]
     },
     {
       "parameters": {
@@ -366,11 +680,14 @@
         },
         "options": {}
       },
-      "id": "filter-high-pitch",
-      "name": "Filter Qualified Technical Gaps",
-      "type": "n8n-nodes-base.filter",
+      "id": "if-route-qualified",
+      "name": "Route Qualified vs Skipped Leads",
+      "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
-      "position": [3000, 180]
+      "position": [
+        3360,
+        120
+      ]
     },
     {
       "parameters": {
@@ -388,7 +705,10 @@
       "name": "Sort Leads by Pitch Score",
       "type": "n8n-nodes-base.sort",
       "typeVersion": 1,
-      "position": [3260, 180]
+      "position": [
+        3600,
+        40
+      ]
     },
     {
       "parameters": {
@@ -489,6 +809,18 @@
               "name": "phones",
               "type": "string",
               "value": "={{ ($json.phones || []).join(', ') }}"
+            },
+            {
+              "id": "out-status",
+              "name": "status",
+              "type": "string",
+              "value": "qualified"
+            },
+            {
+              "id": "out-checked",
+              "name": "checkedAt",
+              "type": "string",
+              "value": "={{ $now.toISO() }}"
             }
           ]
         },
@@ -499,7 +831,184 @@
       "name": "Format Actionable Outreach Table",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
-      "position": [3520, 180]
+      "position": [
+        3820,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "sheet",
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('Configure Prospect Domains & Filters').first().json.spreadsheetId }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "={{ $('Configure Prospect Domains & Filters').first().json.qualifiedSheetName }}",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "domain"
+          ],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "gs-upsert-qualified",
+      "name": "Upsert Qualified Leads (Google Sheets)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        4040,
+        -20
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const items = $input.all().map((i) => i.json).filter((r) => r && r.domain);\nif (items.length === 0) return [];\nconst cfg = $('Configure Prospect Domains & Filters').first().json;\nconst top = items.slice(0, 5).map((r, idx) => `${idx + 1}. *${r.domain}* (score ${r.pitchScore}, DMARC: ${r.dmarcPolicy}, email: ${r.bestEmail || 'none'}) \u2014 ${r.topPitchHook || r.opportunityFlags}`);\nconst sheetUrl = cfg.spreadsheetId && cfg.spreadsheetId !== 'YOUR_GOOGLE_SHEET_ID' ? `\\nSheet: https://docs.google.com/spreadsheets/d/${cfg.spreadsheetId}` : '';\nreturn [{ json: { qualifiedCount: items.length, slackMessage: `*EnrichStack B2B Outreach Digest*: ${items.length} qualified lead(s) upserted to \\`${cfg.qualifiedSheetName || 'Qualified Leads'}\\`.\\n${top.join('\\n')}${sheetUrl}` } }];"
+      },
+      "id": "code-slack-digest-1",
+      "name": "Summarize Qualified Run for Slack",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4040,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "post",
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "={{ $('Configure Prospect Domains & Filters').first().json.slackChannel }}",
+          "mode": "name"
+        },
+        "text": "={{ $json.slackMessage }}",
+        "otherOptions": {}
+      },
+      "id": "slack-post-digest",
+      "name": "Post Qualified Digest (Slack)",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        4260,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "skip-domain",
+              "name": "domain",
+              "type": "string",
+              "value": "={{ $json.domain }}"
+            },
+            {
+              "id": "skip-company",
+              "name": "companyName",
+              "type": "string",
+              "value": "={{ $json.companyName || $json.domain }}"
+            },
+            {
+              "id": "skip-live",
+              "name": "isLive",
+              "type": "boolean",
+              "value": "={{ Boolean($json.isLive) }}"
+            },
+            {
+              "id": "skip-mx",
+              "name": "hasValidMx",
+              "type": "boolean",
+              "value": "={{ $json.hasValidMx === true }}"
+            },
+            {
+              "id": "skip-pitch",
+              "name": "pitchScore",
+              "type": "string",
+              "value": "={{ $json.pitchScore ?? '' }}"
+            },
+            {
+              "id": "skip-reason",
+              "name": "skipReason",
+              "type": "string",
+              "value": "={{ !$json.isLive ? 'dead_or_unreachable' : $json.hasValidMx !== true ? 'invalid_or_missing_mx' : !(Array.isArray($json.opportunityFlags) && $json.opportunityFlags.length > 0) ? 'no_technical_gaps_found' : Number($json.pitchScore ?? 0) < Number($('Configure Prospect Domains & Filters').first().json.minPitchScore ?? 10) ? 'below_min_pitch_score' : 'filtered_out' }}"
+            },
+            {
+              "id": "skip-error",
+              "name": "error",
+              "type": "string",
+              "value": "={{ $json.error || '' }}"
+            },
+            {
+              "id": "skip-status",
+              "name": "status",
+              "type": "string",
+              "value": "skipped"
+            },
+            {
+              "id": "skip-checked",
+              "name": "checkedAt",
+              "type": "string",
+              "value": "={{ $now.toISO() }}"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "set-skipped-leads",
+      "name": "Format Skipped Lead Log",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        3600,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "sheet",
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "={{ $('Configure Prospect Domains & Filters').first().json.spreadsheetId }}",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "={{ $('Configure Prospect Domains & Filters').first().json.skippedSheetName }}",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [
+            "domain"
+          ],
+          "schema": []
+        },
+        "options": {}
+      },
+      "id": "gs-upsert-skipped",
+      "name": "Upsert Skipped Leads (Google Sheets)",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        3840,
+        320
+      ]
     }
   ],
   "connections": {
@@ -514,18 +1023,40 @@
         ]
       ]
     },
-    "Configure Prospect Domains & Filters": {
+    "Schedule Trigger (Weekly)": {
       "main": [
         [
           {
-            "node": "Split Domains into Items",
+            "node": "Configure Prospect Domains & Filters",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Split Domains into Items": {
+    "Configure Prospect Domains & Filters": {
+      "main": [
+        [
+          {
+            "node": "Read Pending Domains (Google Sheets)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Pending Domains (Google Sheets)": {
+      "main": [
+        [
+          {
+            "node": "Normalize & Deduplicate Domains",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize & Deduplicate Domains": {
       "main": [
         [
           {
@@ -540,7 +1071,7 @@
       "main": [
         [
           {
-            "node": "Keep Live Domains with Valid MX",
+            "node": "Drop Empty Enrichment Sentinels",
             "type": "main",
             "index": 0
           }
@@ -573,6 +1104,29 @@
             "type": "main",
             "index": 0
           }
+        ],
+        [
+          {
+            "node": "Format Enrichment Batch Error",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Normalize Enrichment Batch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Enrichment Batch Error": {
+      "main": [
+        [
+          {
+            "node": "Log Batch Errors (Google Sheets)",
+            "type": "main",
+            "index": 0
+          }
         ]
       ]
     },
@@ -587,7 +1141,18 @@
         ]
       ]
     },
-    "Keep Live Domains with Valid MX": {
+    "Drop Empty Enrichment Sentinels": {
+      "main": [
+        [
+          {
+            "node": "Split Live & Valid MX vs Unreachable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Live & Valid MX vs Unreachable": {
       "main": [
         [
           {
@@ -597,6 +1162,13 @@
           },
           {
             "node": "Merge Contacts & Audit Signals",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Skipped Lead Log",
             "type": "main",
             "index": 0
           }
@@ -640,6 +1212,29 @@
             "type": "main",
             "index": 0
           }
+        ],
+        [
+          {
+            "node": "Format Audit Batch Error",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Normalize Audit Batch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Audit Batch Error": {
+      "main": [
+        [
+          {
+            "node": "Log Batch Errors (Google Sheets)",
+            "type": "main",
+            "index": 0
+          }
         ]
       ]
     },
@@ -669,18 +1264,25 @@
       "main": [
         [
           {
-            "node": "Filter Qualified Technical Gaps",
+            "node": "Route Qualified vs Skipped Leads",
             "type": "main",
             "index": 0
           }
         ]
       ]
     },
-    "Filter Qualified Technical Gaps": {
+    "Route Qualified vs Skipped Leads": {
       "main": [
         [
           {
             "node": "Sort Leads by Pitch Score",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Skipped Lead Log",
             "type": "main",
             "index": 0
           }
@@ -692,6 +1294,44 @@
         [
           {
             "node": "Format Actionable Outreach Table",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Actionable Outreach Table": {
+      "main": [
+        [
+          {
+            "node": "Upsert Qualified Leads (Google Sheets)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Summarize Qualified Run for Slack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarize Qualified Run for Slack": {
+      "main": [
+        [
+          {
+            "node": "Post Qualified Digest (Slack)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Skipped Lead Log": {
+      "main": [
+        [
+          {
+            "node": "Upsert Skipped Leads (Google Sheets)",
             "type": "main",
             "index": 0
           }
